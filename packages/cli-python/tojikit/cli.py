@@ -4,6 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from tojikit.bots import main as run_bots_command
 from tojikit.generate import MANIFEST, generate
 
 DEFAULTS = {"name": "my-app", "framework": "express", "database": "postgres", "auth": "email-password"}
@@ -43,7 +44,11 @@ def _next_steps(answers: dict[str, str], folder: str, language: str) -> list[str
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="tojikit", description="Create a backend you own, with login built in.")
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["bots"]:
+        return run_bots_command(argv[1:])
+    parser = argparse.ArgumentParser(prog="tojikit", description="Create a backend you own, with login built in.",
+                                     epilog="Send simulated users through a running app: tojikit bots --help")
     parser.add_argument("name", nargs="?", help="folder to create")
     parser.add_argument("--framework", help="express or fastapi")
     parser.add_argument("--database", help=" or ".join(MANIFEST["databases"]))

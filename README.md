@@ -5,8 +5,8 @@
 tojikit generates a backend you own. The result is ordinary Express or FastAPI code with no tojikit
 package or runtime inside it.
 
-**Status:** early. Email and password accounts and Google sign-in work today. The CLI prompts and the
-load-testing tools are not built yet.
+**Status:** early. Email and password accounts, Google sign-in, the command line and bot users work
+today. The load-testing tools are not built yet.
 
 ## What you get
 
@@ -26,8 +26,6 @@ load-testing tools are not built yet.
 
 ## Create an app
 
-From the first release:
-
 ```sh
 npm create tojikit          # or: pnpm create tojikit, yarn create tojikit, bun create tojikit
 npx tojikit                 # runs it without installing
@@ -41,7 +39,7 @@ npx tojikit my-app --framework fastapi --database mongodb --auth google
 npx tojikit my-app --yes    # Express, PostgreSQL, email and password
 ```
 
-Until then, from this repository:
+Or from this repository:
 
 ```sh
 git clone https://github.com/aryynx/toji-kit.git
@@ -82,6 +80,31 @@ set `PUBLIC_URL` to the app's own address.
 
 A Google login does not take over an existing password account just because the email matches: the
 person logs in with the password first, then continues with Google to link them.
+
+## Test it with bot users
+
+With your app running:
+
+```sh
+npx tojikit bots --url http://localhost:4000       # or: uvx tojikit bots --url ...
+```
+
+Each simulated user gets its own email, password and session. It signs up, logs in, looks at its
+account, logs out, checks the old session no longer works, and comes back. The run prints journeys,
+failures and latency, and saves `tojikit-report.json`.
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--users` | How many users | 10 |
+| `--visits` | How often each one comes back | 2 |
+| `--concurrency` | How many at once | 5 |
+| `--think` | Longest pause before a step, in milliseconds | 0 |
+| `--seed` | Repeat a run | random |
+| `--report` | Where to save the JSON report | `tojikit-report.json` |
+| `--allow-remote` | Test an address that is not this computer | off |
+
+It needs email and password login. The accounts it creates stay in your database, so do not run it
+against real data. When the app's rate limit answers, the bots wait and try again.
 
 ## Layout of a generated app
 
