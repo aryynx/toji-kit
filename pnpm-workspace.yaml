@@ -1,0 +1,6 @@
+packages:
+  - "packages/cli"
+  - "packages/core"
+  - "examples/express-api"
+allowBuilds:
+  esbuild: false

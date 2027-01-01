@@ -1,0 +1,15 @@
+AGENTS.md
+node_modules/
+dist/
+coverage/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.env
+.env.*
+!.env.example
+
+# The landing app is installed with pnpm
+landing/package-lock.json

@@ -1,0 +1,19 @@
+[project]
+name = "tojikit-python"
+version = "0.0.0"
+description = "Python tooling for developing the FastAPI templates"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.170.9",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "uvicorn[standard]==0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx==0.29.0",
+    "mypy==2.5.0",
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+]
