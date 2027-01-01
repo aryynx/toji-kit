@@ -12,7 +12,7 @@ SKIP = shutil.ignore_patterns("node_modules", "__pycache__", ".venv", ".pytest_c
 shutil.rmtree(ASSETS, ignore_errors=True)
 shutil.rmtree(HERE / "dist", ignore_errors=True)
 try:
-    for folder in ("generators", "databases"):
+    for folder in ("generators", "databases", "resources"):
         shutil.copytree(PACKAGES / folder, ASSETS / folder, ignore=SKIP)
     (ASSETS / "core" / "generator").mkdir(parents=True)
     shutil.copy(PACKAGES / "core" / "generator" / "manifest.json", ASSETS / "core" / "generator")

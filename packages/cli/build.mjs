@@ -26,7 +26,7 @@ chmodSync(join(dist, "cli", "index.js"), 0o755);
 
 // Never ship anything installed or cached while trying the templates.
 const skip = new Set(["node_modules", "__pycache__", ".venv", ".pytest_cache", ".env"]);
-for (const folder of ["generators", "databases"]) {
+for (const folder of ["generators", "databases", "resources"]) {
   cpSync(join(packages, folder), join(dist, folder), { recursive: true, filter: (path) => !skip.has(basename(path)) });
 }
 cpSync(join(packages, "core", "generator", "manifest.json"), join(dist, "core", "generator", "manifest.json"));

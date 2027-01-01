@@ -3,6 +3,7 @@ import { Command } from "commander";
 import { MANIFEST } from "../core/generator/generate.ts";
 import { bots } from "./commands/bots.ts";
 import { create } from "./commands/create.ts";
+import { resource } from "./commands/resource.ts";
 
 const program = new Command("tojikit")
   .description("Create a backend you own, with login built in.")
@@ -17,6 +18,13 @@ const program = new Command("tojikit")
     const { yes, ...given } = options;
     await create({ ...given, ...(name ? { name } : {}) }, Boolean(yes));
   });
+
+program
+  .command("add")
+  .description("add to an app you made")
+  .command("resource <name> <fields...>")
+  .description("routes, database code and tests for one kind of record, for example: note title:string done:boolean")
+  .action(resource);
 
 program
   .command("bots")
