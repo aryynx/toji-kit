@@ -18,13 +18,13 @@ class PostgresSessionRepository:
 
     def find_session_user(self, token_hash: str) -> User | None:
         statement = (
-            select(users.c.id, users.c.email)
+            select(users.c.id, users.c.email, users.c.email_verified)
             .join(sessions, sessions.c.user_id == users.c.id)
             .where(sessions.c.token_hash == token_hash, sessions.c.expires_at > datetime.now(UTC))
         )
         with self.engine.connect() as connection:
             row = connection.execute(statement).first()
-        return User(str(row.id), row.email) if row else None
+        return User(str(row.id), row.email, row.email_verified) if row else None
 
     def delete_session(self, token_hash: str) -> None:
         with self.engine.begin() as connection:

@@ -2,8 +2,8 @@ import type { GoogleConfig } from "../services/google.provider.ts"; // #google
 
 export type Env = {
   databaseUrl: string;
-  smtpUrl: string; // #email-password
-  mailFrom: string; // #email-password
+  smtpUrl: string; // #email-password|magic-link
+  mailFrom: string; // #email-password|magic-link
   google: GoogleConfig; // #google
   appUrl: string;
   host: string;
@@ -25,8 +25,8 @@ export function loadEnv(source = process.env): Env {
   }
   return {
     databaseUrl: required("DATABASE_URL"),
-    smtpUrl: required("SMTP_URL"), // #email-password
-    mailFrom: source.MAIL_FROM ?? "no-reply@example.test", // #email-password
+    smtpUrl: required("SMTP_URL"), // #email-password|magic-link
+    mailFrom: source.MAIL_FROM ?? "no-reply@example.test", // #email-password|magic-link
     // #if google
     google: {
       clientId: required("GOOGLE_CLIENT_ID"),

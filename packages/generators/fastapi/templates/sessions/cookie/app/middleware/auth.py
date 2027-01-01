@@ -1,4 +1,6 @@
-from fastapi import Request
+from typing import Annotated
+
+from fastapi import Depends, Request
 from starlette.exceptions import HTTPException
 
 from app.repositories.types import SessionRepository, User
@@ -17,3 +19,15 @@ def require_auth(sessions: SessionRepository):
         return user
 
     return current_user
+
+
+def require_verified(current_user):
+    """Wrap require_auth(repo) with this on routes that need a verified email:
+    Depends(require_verified(require_auth(repo)))"""
+
+    def verified_user(user: Annotated[User, Depends(current_user)]) -> User:
+        if not user.verified:
+            raise HTTPException(403, "Verify your email first.")
+        return user
+
+    return verified_user

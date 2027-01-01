@@ -34,9 +34,11 @@ export const MANIFEST = JSON.parse(readFileSync(new URL("manifest.json", import.
   databases: Record<string, string>;
   auth: Record<string, string>;
   authMethods: string[];
+  types: Record<string, { label: string; comingSoon?: boolean }>;
   coreLayers: string[];
   nodeBase: { dependencies: Record<string, string>; devDependencies: Record<string, string> };
-  emailPassword: { dependencies: Record<string, string>; devDependencies: Record<string, string>; python: string[] };
+  mail: { dependencies: Record<string, string>; devDependencies: Record<string, string> };
+  emailPassword: { python: string[] };
   pythonBase: string[];
 };
 
@@ -46,26 +48,27 @@ export const DATABASES = Object.keys(MANIFEST.databases);
 export const AUTH_METHODS = MANIFEST.authMethods;
 
 /**
- * Keeps only what the chosen login methods need. In a template:
+ * Keeps only what the chosen login methods need. "a|b" means either one. In a template:
  *   a first line "// #file google" drops the whole file without Google;
  *   "// #if google" ... "// #endif" drops a block, and a line ending "// #google" drops that line.
  * Python files use "# #" in the same way.
  */
 export function select(text: string, chosen: readonly string[]): string | null {
-  const file = /^(?:\/\/|#) #file ([\w-]+)\r?\n/.exec(text);
-  if (file && !chosen.includes(file[1])) return null;
+  const wanted = (tag: string) => tag.split("|").some((method) => chosen.includes(method));
+  const file = /^(?:\/\/|#) #file ([\w|-]+)\r?\n/.exec(text);
+  if (file && !wanted(file[1])) return null;
   const kept: string[] = [];
   let skipping = false;
   for (const line of text.slice(file?.[0].length ?? 0).split("\n")) {
-    const block = /^\s*(?:\/\/|#) #(if|endif)(?: ([\w-]+))?\s*$/.exec(line);
+    const block = /^\s*(?:\/\/|#) #(if|endif)(?: ([\w|-]+))?\s*$/.exec(line);
     if (block) {
-      skipping = block[1] === "if" && !chosen.includes(block[2]);
+      skipping = block[1] === "if" && !wanted(block[2]);
       continue;
     }
     if (skipping) continue;
-    const tag = /\s*(?:\/\/|#) #([\w-]+)\r?$/.exec(line);
+    const tag = /\s*(?:\/\/|#) #([\w|-]+)\r?$/.exec(line);
     if (!tag) kept.push(line);
-    else if (chosen.includes(tag[1])) kept.push(line.slice(0, tag.index));
+    else if (wanted(tag[1])) kept.push(line.slice(0, tag.index));
   }
   // Dropped lines must not leave wider gaps than the language normally has.
   const joined = kept.join("\n");
@@ -99,6 +102,9 @@ export function generate(options: { framework: string; database: string; out: st
     throw new Error(`Unknown login method in "${options.auth}". Choose: ${AUTH_METHODS.join(", ")}.`);
   }
   const passwords = auth.includes("email-password");
+  const magic = auth.includes("magic-link");
+  // Both of these send email.
+  const mails = passwords || magic;
   if (!Object.hasOwn(FRAMEWORKS, framework)) {
     throw new Error(`Unknown framework "${framework}". Choose: ${Object.keys(FRAMEWORKS).join(", ")}.`);
   }
@@ -110,12 +116,14 @@ export function generate(options: { framework: string; database: string; out: st
   if (existsSync(out)) throw new Error(`${out} already exists. Remove it or choose another name.`);
 
   const chosen = FRAMEWORKS[framework];
+  if (magic && chosen.comingSoon) throw new Error(`Magic link login is not available for ${chosen.label} yet.`);
   const { language, port, databasePortOffset } = chosen;
   const db = JSON.parse(readFileSync(join(PACKAGES, "databases", database, "database.json"), "utf8"));
 
   mkdirSync(out, { recursive: true });
   const templates = join(PACKAGES, "generators", framework, "templates");
-  for (const layer of [...MANIFEST.coreLayers, ...auth.map((method) => `auth/${method}`)]) {
+  const layers = [...MANIFEST.coreLayers, ...(mails ? ["auth/email"] : []), ...auth.map((method) => `auth/${method}`)];
+  for (const layer of layers) {
     // Node frameworks share everything that does not touch the web framework.
     const sources = language === "node" ? [join(PACKAGES, "generators", "node", "templates"), templates] : [templates];
     for (const source of sources) {
@@ -133,13 +141,13 @@ export function generate(options: { framework: string; database: string; out: st
       const manifest = JSON.parse(text.replace("__NAME__", name));
       manifest.dependencies = {
         ...MANIFEST.nodeBase.dependencies,
-        ...(passwords ? MANIFEST.emailPassword.dependencies : {}),
+        ...(mails ? MANIFEST.mail.dependencies : {}),
         ...chosen.dependencies,
         ...db.node.dependencies,
       };
       manifest.devDependencies = {
         ...MANIFEST.nodeBase.devDependencies,
-        ...(passwords ? MANIFEST.emailPassword.devDependencies : {}),
+        ...(mails ? MANIFEST.mail.devDependencies : {}),
         ...chosen.devDependencies,
         ...db.node.devDependencies,
       };
@@ -163,7 +171,7 @@ export function generate(options: { framework: string; database: string; out: st
       "# Local Docker database. For Neon, MongoDB Atlas or your own server, change DATABASE_URL only.",
       `DATABASE_URL=${url("127.0.0.1", databasePort)}`,
       `PORT=${port}`,
-      ...(passwords
+      ...(mails
         ? [
             "# Local test mailbox (http://127.0.0.1:8025). For real email use your provider's SMTP address.",
             "SMTP_URL=smtp://127.0.0.1:1025",
@@ -180,7 +188,7 @@ export function generate(options: { framework: string; database: string; out: st
             "# PUBLIC_URL=https://api.example.com",
           ]
         : []),
-      "# Your website: reset links open it, and Google sign-in returns to it",
+      "# Your website: links in emails open it, and Google sign-in returns to it",
       "APP_URL=http://localhost:3000",
       "HOST=127.0.0.1",
       "# production turns on the Secure cookie flag (needs HTTPS)",
@@ -199,7 +207,7 @@ export function generate(options: { framework: string; database: string; out: st
       "    ports:",
       `      - "127.0.0.1:${databasePort}:${db.port}"`,
       "    restart: unless-stopped",
-      ...(passwords
+      ...(mails
         ? [
             "  mail:",
             "    image: axllent/mailpit:latest",
@@ -214,7 +222,7 @@ export function generate(options: { framework: string; database: string; out: st
       "    environment:",
       `      DATABASE_URL: ${url("db", db.port)}`,
       "      APP_ENV: development",
-      ...(passwords ? ["      SMTP_URL: smtp://mail:1025"] : []),
+      ...(mails ? ["      SMTP_URL: smtp://mail:1025"] : []),
       // Taken from .env, never written into this file.
       ...(auth.includes("google")
         ? ["      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}", "      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}"]
@@ -255,7 +263,7 @@ export function generate(options: { framework: string; database: string; out: st
   ].join("\n");
   writeFileSync(
     join(out, "README.md"),
-    `# ${name}\n\nLogin with ${auth.join(" and ")}, using ${framework} and ${database}.\n\n\`\`\`sh\ncp .env.example .env\ndocker compose up -d db${passwords ? " mail" : ""}\n${run}\n\`\`\`\n\nOr run everything in Docker: \`docker compose up --build\`.\n\n${guide}`,
+    `# ${name}\n\nLogin with ${auth.join(" and ")}, using ${framework} and ${database}.\n\n\`\`\`sh\ncp .env.example .env\ndocker compose up -d db${mails ? " mail" : ""}\n${run}\n\`\`\`\n\nOr run everything in Docker: \`docker compose up --build\`.\n\n${guide}`,
   );
   return out;
 }

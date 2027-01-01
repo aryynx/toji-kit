@@ -2,7 +2,10 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { DATABASES, FRAMEWORKS, generate } from "../packages/core/generator/generate.ts";
+import { AUTH_METHODS, DATABASES, FRAMEWORKS, generate } from "../packages/core/generator/generate.ts";
+
+// Every way of combining the login methods.
+const AUTH_CHOICES = AUTH_METHODS.reduce<string[]>((all, method) => [...all, method, ...all.map((some) => `${some},${method}`)], []);
 
 const root = mkdtempSync(join(tmpdir(), "tojikit-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -29,17 +32,22 @@ describe("generate", () => {
   }
 
   for (const framework of Object.keys(FRAMEWORKS)) {
-    it(`adds only the chosen login methods to ${framework}`, () => {
+    // Seven apps each, which takes a while on a slow disk.
+    it(`adds only the chosen login methods to ${framework}`, { timeout: 60_000 }, () => {
       const python = framework === "fastapi";
       const has = (out: string, node: string, py: string) => existsSync(join(out, python ? py : node));
       const password = ["src/services/auth.service.ts", "app/services/auth_service.py"] as const;
       const google = ["src/services/google.service.ts", "app/services/google_service.py"] as const;
-      for (const auth of ["email-password", "google", "email-password,google"]) {
+      const magic = ["src/services/magic-link.service.ts", "app/services/magic_link_service.py"] as const;
+      const ready = !FRAMEWORKS[framework].comingSoon;
+      for (const auth of AUTH_CHOICES.filter((choice) => ready || !choice.includes("magic-link"))) {
         const out = generate({ framework, database: "postgres", auth, out: join(root, `${framework}-${auth}`) });
         expect(has(out, ...password), auth).toBe(auth.includes("email-password"));
         expect(has(out, ...google), auth).toBe(auth.includes("google"));
+        expect(has(out, ...magic), auth).toBe(auth.includes("magic-link"));
         const manifest = readFileSync(join(out, python ? "pyproject.toml" : "package.json"), "utf8");
-        expect(/nodemailer|argon2/.test(manifest), auth).toBe(auth.includes("email-password"));
+        expect(/argon2/.test(manifest), auth).toBe(python && auth.includes("email-password"));
+        expect(/nodemailer/.test(manifest), auth).toBe(!python && /email-password|magic-link/.test(auth));
       }
     });
   }

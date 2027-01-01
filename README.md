@@ -14,7 +14,7 @@ today. The load-testing tools are not built yet.
 |---|---|
 | Frameworks | Express (TypeScript, on Node.js), FastAPI (Python). Fastify and Elysia are coming soon, with more to follow |
 | Databases | PostgreSQL, MongoDB |
-| Login | Email and password (sign up, log in, forgot and reset password), Google, or both. Log out and "who am I" with either |
+| Login | Email and password (sign up, log in, email verification, forgot and reset password), Google, magic link, or any mix of them. Log out and "who am I" with either |
 | Security | Argon2id password hashes, HttpOnly cookie sessions, CSRF header, rate limits, security headers, request size limit |
 | Included | Tests, Dockerfile, Docker Compose with database and test mailbox, `.env.example` |
 
@@ -49,7 +49,10 @@ pnpm generate --framework express --database postgres
 ```
 
 `--framework` is `express` or `fastapi`. `--database` is `postgres` or `mongodb`.
-`--auth` is `email-password` (the default), `google` or `email-password,google`. Only the code and
+Without flags you are asked: what you are building (authentication today; dashboard, CRM and
+e-commerce are coming), the framework, the database, and the login methods (Space to pick, Enter to
+confirm). `--auth` takes any of `email-password` (the default), `google` and `magic-link`, separated
+by commas. Only the code and
 packages for the methods you choose are added. With both, they share one user table and one session,
 so there is nothing to connect yourself.
 The app is created in `.generated/<framework>-<database>/`, or in the folder given with `--out`.
@@ -67,6 +70,23 @@ npm install && npm start            # FastAPI: uv sync && uv run python -m app
 To use Neon, MongoDB Atlas or your own server, change `DATABASE_URL` in `.env`.
 Reset emails appear in the test mailbox at http://127.0.0.1:8025.
 
+## Email verification
+
+Signing up logs you in and sends a link to `APP_URL/verify-email?token=...`, valid for 24 hours. Your page sends the
+token to `POST /auth/verify-email` while the person is logged in to that account, so nobody can get
+you to verify an account they made with your email. `POST /auth/send-verification` sends a new link,
+and a password reset also verifies the email.
+
+People can log in before verifying. `GET /auth/me` returns `verified`, and the `requireVerified`
+middleware (`require_verified` in Python) closes a route to unverified accounts.
+
+## Magic link
+
+`POST /auth/magic-link` with an email sends a link to `APP_URL/magic-link?token=...` that works once,
+for 15 minutes. Your page sends the token to `POST /auth/magic-link/verify`, which starts the session
+and makes the account if there was none. It is a POST on purpose: mail scanners open links, and would
+use the token up. As with Google, an account that was never verified loses its password and logins.
+
 ## Google sign-in
 
 1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), create an OAuth
@@ -78,8 +98,9 @@ Reset emails appear in the test mailbox at http://127.0.0.1:8025.
 Send people to `GET /auth/google`. They come back to `APP_URL` with a session cookie. Once deployed,
 set `PUBLIC_URL` to the app's own address.
 
-A Google login does not take over an existing password account just because the email matches: the
-person logs in with the password first, then continues with Google to link them.
+Google has checked the email, so signing in with it opens the account that has that email. If that
+account was never verified, someone else may have created it, so its password and logins are removed
+first. A verified account keeps both ways in.
 
 ## Test it with bot users
 

@@ -3,24 +3,14 @@
 import type { OAuthUserStore } from "../repositories/oauth.repository.types.ts";
 import type { User } from "../repositories/repository.types.ts";
 import type { GoogleIdentity } from "./google.provider.ts";
+import { accountFor } from "./proven-email.service.ts";
 
-export type GoogleResult = { user: User } | { error: "login_to_link" };
-
-export async function signInWithGoogle(
-  store: OAuthUserStore,
-  identity: GoogleIdentity,
-  loggedIn: User | null,
-): Promise<GoogleResult> {
+export async function signInWithGoogle(store: OAuthUserStore, identity: GoogleIdentity): Promise<User> {
   const known = await store.findUserByOAuth("google", identity.subject);
-  if (known) return { user: known };
+  if (known) return known;
 
-  const existing = await store.findUserByEmail(identity.email);
-  // A matching email is not proof of owning the account: someone else may have registered it
-  // first. Link only when its owner is already logged in.
-  if (existing && loggedIn?.id !== existing.id) return { error: "login_to_link" };
-
-  const user = existing ?? (await store.createUser(identity.email));
-  if (!user) return { error: "login_to_link" };
+  // Google has checked this email, so the account with it belongs to this person.
+  const user = await accountFor(store, identity.email);
   await store.linkOAuth("google", identity.subject, user.id);
-  return { user: { id: user.id, email: user.email } };
+  return user;
 }

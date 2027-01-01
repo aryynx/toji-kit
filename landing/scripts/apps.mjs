@@ -32,6 +32,8 @@ for (const framework of wanted) {
         APP_URL: `http://localhost:3001/google/${name}`,
         GOOGLE_CLIENT_ID: secrets.GOOGLE_CLIENT_ID ?? "",
         GOOGLE_CLIENT_SECRET: secrets.GOOGLE_CLIENT_SECRET ?? "",
+        // A real mail server, when set. Otherwise, or with LOCAL_MAIL=1 for running checks, the local test mailbox.
+        ...(secrets.SMTP_URL && !process.env.LOCAL_MAIL ? { SMTP_URL: secrets.SMTP_URL, MAIL_FROM: secrets.MAIL_FROM ?? "" } : {}),
       },
       stdio: "inherit",
     });

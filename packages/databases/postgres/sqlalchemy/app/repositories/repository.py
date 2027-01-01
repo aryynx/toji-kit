@@ -4,10 +4,10 @@ from sqlalchemy import create_engine, delete, func, text
 from sqlalchemy.engine import make_url
 
 from app.models import metadata, rate_limits
+from app.repositories.email_token_repository import PostgresEmailTokenRepository  # #email-password|magic-link
 from app.repositories.oauth_repository import PostgresOAuthRepository  # #google
 from app.repositories.password_repository import PostgresPasswordRepository  # #email-password
 from app.repositories.rate_limit_repository import PostgresRateLimitRepository
-from app.repositories.reset_token_repository import PostgresResetTokenRepository  # #email-password
 from app.repositories.session_repository import PostgresSessionRepository
 from app.repositories.user_repository import PostgresUserRepository
 
@@ -15,7 +15,7 @@ from app.repositories.user_repository import PostgresUserRepository
 class PostgresRepository(
     PostgresUserRepository,
     PostgresPasswordRepository,  # #email-password
-    PostgresResetTokenRepository,  # #email-password
+    PostgresEmailTokenRepository,  # #email-password|magic-link
     PostgresOAuthRepository,  # #google
     PostgresSessionRepository,
     PostgresRateLimitRepository,

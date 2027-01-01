@@ -6,7 +6,7 @@ export function oauthRepository(db: Query): OAuthRepository {
   return {
     findUserByOAuth: (provider, subject) =>
       db.first<User>(
-        "SELECT users.id, users.email FROM oauth_accounts JOIN users ON users.id = user_id WHERE provider = $1 AND subject = $2",
+        "SELECT users.id, users.email, email_verified AS verified FROM oauth_accounts JOIN users ON users.id = user_id WHERE provider = $1 AND subject = $2",
         [provider, subject],
       ),
     linkOAuth: (provider, subject, userId) =>

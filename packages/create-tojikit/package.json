@@ -1,6 +1,6 @@
 {
   "name": "create-tojikit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "npm create tojikit: create a backend you own, with login built in.",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/aryynx/toji-kit.git" },
@@ -8,5 +8,5 @@
   "bin": { "create-tojikit": "index.js" },
   "files": ["index.js"],
   "engines": { "node": ">=22.12.0" },
-  "dependencies": { "tojikit": "0.2.0" }
+  "dependencies": { "tojikit": "0.3.0" }
 }

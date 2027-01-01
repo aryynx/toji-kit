@@ -3,7 +3,7 @@ import type { RateLimitRepository } from "../repositories/repository.types.ts";
 import { HttpError } from "./http-error.ts";
 
 /** Attempts allowed per minute. */
-export const LIMITS = { register: 30, login: 60, loginAccount: 5, forgot: 30, forgotAccount: 3, reset: 30 };
+export const LIMITS = { register: 30, login: 60, loginAccount: 5, forgot: 30, forgotAccount: 3, reset: 30, sendVerification: 3, verify: 30, magic: 30, magicAccount: 3, magicVerify: 30 };
 
 // The much lower per-account limit stops guessing one account's password.
 export const accountKey = (ip: string, body: unknown) =>

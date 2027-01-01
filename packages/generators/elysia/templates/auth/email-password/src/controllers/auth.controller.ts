@@ -6,6 +6,7 @@ import { authenticate, register } from "../services/auth.service.ts";
 import type { Mailer } from "../services/mail.service.ts";
 import { requestReset, resetPassword } from "../services/password-reset.service.ts";
 import { startSession } from "../services/session.service.ts";
+import { requestVerification } from "../services/verification.service.ts";
 import { sessionCookie } from "../utils/cookie.ts";
 import { parseCredentials, parseEmail, parseReset } from "../validators/auth.validator.ts";
 
@@ -20,6 +21,9 @@ export function authController(repo: Repository, mailer: Mailer, options: AppOpt
   async function signUp({ body, set }: Incoming) {
     const { email, password } = parseCredentials(body);
     const user = await register(repo, email, password);
+    await requestVerification(repo, mailer, options.appUrl, user);
+    // Signed in straight away, so the link in the email works in this browser.
+    set.headers["set-cookie"] = sessionCookie(await startSession(repo, user.id), options.production);
     set.status = 201;
     return { user };
   }

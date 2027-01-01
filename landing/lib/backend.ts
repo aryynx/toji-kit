@@ -20,6 +20,10 @@ export const actions = {
   reset: { method: "POST", path: "/auth/reset-password" },
   logout: { method: "POST", path: "/auth/logout" },
   me: { method: "GET", path: "/auth/me" },
+  sendVerification: { method: "POST", path: "/auth/send-verification" },
+  verify: { method: "POST", path: "/auth/verify-email" },
+  magicSend: { method: "POST", path: "/auth/magic-link" },
+  magicLogin: { method: "POST", path: "/auth/magic-link/verify" },
 } as const;
 
 export type Action = keyof typeof actions;

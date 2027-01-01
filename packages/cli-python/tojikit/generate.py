@@ -24,22 +24,26 @@ def _write(path: Path, text: str) -> None:
 
 def select(text: str, chosen: list[str]) -> str | None:
     """Keeps only what the chosen login methods need. See select() in generate.ts."""
-    file = re.match(r"(?://|#) #file ([\w-]+)\r?\n", text, re.ASCII)
-    if file and file[1] not in chosen:
+
+    def wanted(tag: str) -> bool:
+        return any(method in chosen for method in tag.split("|"))
+
+    file = re.match(r"(?://|#) #file ([\w|-]+)\r?\n", text, re.ASCII)
+    if file and not wanted(file[1]):
         return None
     kept: list[str] = []
     skipping = False
     for line in text[len(file[0]) if file else 0 :].split("\n"):
-        block = re.fullmatch(r"\s*(?://|#) #(if|endif)(?: ([\w-]+))?\s*", line, re.ASCII)
+        block = re.fullmatch(r"\s*(?://|#) #(if|endif)(?: ([\w|-]+))?\s*", line, re.ASCII)
         if block:
-            skipping = block[1] == "if" and block[2] not in chosen
+            skipping = block[1] == "if" and not wanted(block[2])
             continue
         if skipping:
             continue
-        tag = re.search(r"\s*(?://|#) #([\w-]+)\r?\Z", line, re.ASCII)
+        tag = re.search(r"\s*(?://|#) #([\w|-]+)\r?\Z", line, re.ASCII)
         if not tag:
             kept.append(line)
-        elif tag[1] in chosen:
+        elif wanted(tag[1]):
             kept.append(line[: tag.start()])
     return re.sub(r"\n{4,}", "\n\n\n", "\n".join(kept))
 
@@ -64,6 +68,9 @@ def generate(framework: str, database: str, out: str | Path, auth: str = "email-
     if not all(item in MANIFEST["authMethods"] for item in methods):
         raise ValueError(f'Unknown login method in "{auth}". Choose: {", ".join(MANIFEST["authMethods"])}.')
     passwords = "email-password" in methods
+    magic = "magic-link" in methods
+    # Both of these send email.
+    mails = passwords or magic
     if framework not in FRAMEWORKS:
         raise ValueError(f'Unknown framework "{framework}". Choose: {", ".join(FRAMEWORKS)}.')
     if database not in MANIFEST["databases"]:
@@ -75,11 +82,14 @@ def generate(framework: str, database: str, out: str | Path, auth: str = "email-
 
     chosen = FRAMEWORKS[framework]
     language, port = chosen["language"], chosen["port"]
+    if magic and chosen.get("comingSoon"):
+        raise ValueError(f"Magic link login is not available for {chosen['label']} yet.")
     db = json.loads(_read(PACKAGES / "databases" / database / "database.json"))
 
     out.mkdir(parents=True)
     templates = PACKAGES / "generators" / framework / "templates"
-    for layer in [*MANIFEST["coreLayers"], *(f"auth/{method}" for method in methods)]:
+    layers = [*MANIFEST["coreLayers"], *(["auth/email"] if mails else []), *(f"auth/{method}" for method in methods)]
+    for layer in layers:
         # Node frameworks share everything that does not touch the web framework.
         shared = [PACKAGES / "generators" / "node" / "templates"] if language == "node" else []
         for source in [*shared, templates]:
@@ -91,13 +101,13 @@ def generate(framework: str, database: str, out: str | Path, auth: str = "email-
     (out / "dockerignore").rename(out / ".dockerignore")
 
     name = re.sub(r"[^a-z0-9-]", "-", out.name.lower())
-    extra = MANIFEST["emailPassword"]
+    mail_packages = MANIFEST["mail"]
     if language == "node":
         manifest = json.loads(_read(out / "package.json").replace("__NAME__", name, 1))
         for key in ("dependencies", "devDependencies"):
             manifest[key] = {
                 **MANIFEST["nodeBase"][key],
-                **(extra[key] if passwords else {}),
+                **(mail_packages[key] if mails else {}),
                 **chosen[key],
                 **db["node"][key],
             }
@@ -105,7 +115,7 @@ def generate(framework: str, database: str, out: str | Path, auth: str = "email-
         for file in ("Dockerfile", "src/config/env.ts"):
             _write(out / file, _read(out / file).replace("__PORT__", str(port)))
     else:
-        items = [*MANIFEST["pythonBase"], *(extra["python"] if passwords else []), *db["python"]["dependencies"]]
+        items = [*MANIFEST["pythonBase"], *(MANIFEST["emailPassword"]["python"] if passwords else []), *db["python"]["dependencies"]]
         dependencies = "".join(f'\n  "{item}",' for item in items)
         text = _read(out / "pyproject.toml").replace("__NAME__", name, 1)
         _write(out / "pyproject.toml", text.replace("__DEPENDENCIES__", f"{dependencies}\n", 1))
@@ -121,7 +131,7 @@ def generate(framework: str, database: str, out: str | Path, auth: str = "email-
         f"DATABASE_URL={url('127.0.0.1', database_port)}",
         f"PORT={port}",
     ]
-    if passwords:
+    if mails:
         env += [
             "# Local test mailbox (http://127.0.0.1:8025). For real email use your provider's SMTP address.",
             "SMTP_URL=smtp://127.0.0.1:1025",
@@ -137,7 +147,7 @@ def generate(framework: str, database: str, out: str | Path, auth: str = "email-
             "# PUBLIC_URL=https://api.example.com",
         ]
     env += [
-        "# Your website: reset links open it, and Google sign-in returns to it",
+        "# Your website: links in emails open it, and Google sign-in returns to it",
         "APP_URL=http://localhost:3000",
         "HOST=127.0.0.1",
         "# production turns on the Secure cookie flag (needs HTTPS)",
@@ -155,7 +165,7 @@ def generate(framework: str, database: str, out: str | Path, auth: str = "email-
         f'      - "127.0.0.1:{database_port}:{db["port"]}"',
         "    restart: unless-stopped",
     ]
-    if passwords:
+    if mails:
         compose += [
             "  mail:",
             "    image: axllent/mailpit:latest",
@@ -171,7 +181,7 @@ def generate(framework: str, database: str, out: str | Path, auth: str = "email-
         f"      DATABASE_URL: {url('db', db['port'])}",
         "      APP_ENV: development",
     ]
-    if passwords:
+    if mails:
         compose.append("      SMTP_URL: smtp://mail:1025")
     # Taken from .env, never written into this file.
     if google:
@@ -215,7 +225,7 @@ def generate(framework: str, database: str, out: str | Path, auth: str = "email-
         f"Register a new route file in `{register}`.",
         "",
     ])
-    mail = " mail" if passwords else ""
+    mail = " mail" if mails else ""
     _write(
         out / "README.md",
         f"# {name}\n\nLogin with {' and '.join(methods)}, using {framework} and {database}.\n\n"

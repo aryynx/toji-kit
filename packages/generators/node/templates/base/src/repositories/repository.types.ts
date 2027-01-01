@@ -1,11 +1,18 @@
 // What the app needs from a database, split so each part of the app depends only on what it uses.
-export type User = { id: string; email: string };
+/** verified: this person has proved the email is theirs. */
+export type User = { id: string; email: string; verified: boolean };
 export type StoredUser = User & { passwordHash: string }; // #email-password
 
 export interface UserRepository {
   findUserByEmail(email: string): Promise<User | null>;
   /** Returns null when the email is already registered. */
   createUser(email: string): Promise<User | null>;
+  markEmailVerified(userId: string): Promise<void>; // #email-password
+  /**
+   * For someone who just proved they own the email. If the account was never verified, whoever made
+   * it may be someone else, so its password and logins are removed. Marks it verified.
+   */
+  claimAccount(userId: string): Promise<void>; // #google|magic-link
 }
 
 // #if email-password
@@ -16,11 +23,16 @@ export interface PasswordRepository {
   /** Adds a password to an account, or replaces it. */
   setPassword(userId: string, passwordHash: string): Promise<void>;
 }
+// #endif
 
-export interface ResetTokenRepository {
-  createResetToken(tokenHash: string, userId: string, expiresAt: Date): Promise<void>;
-  /** Removes the token and returns its user, so each token works once. */
-  takeResetToken(tokenHash: string): Promise<string | null>;
+// #if email-password|magic-link
+/** What a link sent by email may be used for. A token for one never works for another. */
+export type EmailPurpose = "reset" | "verify" | "magic";
+
+export interface EmailTokenRepository {
+  createEmailToken(tokenHash: string, subject: string, purpose: EmailPurpose, expiresAt: Date): Promise<void>;
+  /** Removes the token and returns who it was for (a user id or an email), so each token works once. */
+  takeEmailToken(tokenHash: string, purpose: EmailPurpose): Promise<string | null>;
 }
 // #endif
 
@@ -48,7 +60,7 @@ export interface RateLimitRepository {
 export interface Repository
   extends UserRepository,
     PasswordRepository, // #email-password
-    ResetTokenRepository, // #email-password
+    EmailTokenRepository, // #email-password|magic-link
     OAuthRepository, // #google
     SessionRepository,
     RateLimitRepository {

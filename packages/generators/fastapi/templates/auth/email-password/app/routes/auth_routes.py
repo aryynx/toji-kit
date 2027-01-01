@@ -35,9 +35,9 @@ def auth_routes(repo: Repository, mailer, app_url: str, production: bool) -> API
         return f"{ip(request)} {str(claimed).lower()}"
 
     @router.post("/register", status_code=201)
-    def sign_up(request: Request, body: Payload = None):
+    def sign_up(request: Request, response: Response, body: Payload = None):
         register_by_ip.check(ip(request))
-        return auth.sign_up(body)
+        return auth.sign_up(response, body)
 
     @router.post("/login")
     def log_in(request: Request, response: Response, body: Payload = None):

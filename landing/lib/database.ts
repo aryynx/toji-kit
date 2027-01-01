@@ -40,7 +40,7 @@ async function postgres(url: string): Promise<Table[]> {
       password_credentials: "SELECT * FROM password_credentials ORDER BY user_id DESC",
       oauth_accounts: "SELECT * FROM oauth_accounts ORDER BY user_id DESC",
       sessions: "SELECT * FROM sessions ORDER BY expires_at DESC",
-      reset_tokens: "SELECT * FROM reset_tokens ORDER BY expires_at DESC",
+      email_tokens: "SELECT * FROM email_tokens ORDER BY expires_at DESC",
       rate_limits: "SELECT * FROM rate_limits ORDER BY reset_at DESC",
     };
     const tables: Table[] = [];
@@ -59,7 +59,7 @@ async function mongodb(url: string): Promise<Table[]> {
   try {
     await client.connect();
     const tables: Table[] = [];
-    for (const name of ["users", "passwordCredentials", "oauthAccounts", "sessions", "resetTokens", "rateLimits"]) {
+    for (const name of ["users", "passwordCredentials", "oauthAccounts", "sessions", "emailTokens", "rateLimits"]) {
       const documents = await client.db().collection(name).find().sort({ _id: -1 }).limit(LIMIT).toArray();
       tables.push({ name, rows: documents.map(tidy) });
     }

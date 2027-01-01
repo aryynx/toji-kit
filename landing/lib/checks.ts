@@ -112,21 +112,54 @@ async function limits(target: Target): Promise<CheckResult[]> {
   ];
 }
 
-/** Reads the reset code from the local test mailbox (Mailpit). */
-async function resetCode(email: string): Promise<string | undefined> {
+/** Reads the code from the newest email to this address that links to the page, in the test mailbox. */
+async function mailCode(email: string, page: "reset-password" | "verify-email" | "magic-link"): Promise<string | undefined> {
   const mailbox = "http://127.0.0.1:8025/api/v1";
   const read = async (path: string) =>
     (await fetch(mailbox + path, { cache: "no-store", signal: AbortSignal.timeout(3000) })).json();
+  const link = new RegExp(`/${page}\\?token=([A-Za-z0-9_-]+)`);
   for (let attempt = 0; attempt < 10; attempt++) {
     try {
       const found = await read(`/search?query=${encodeURIComponent(`to:${email}`)}`);
-      const id = found.messages?.[0]?.ID;
-      if (id) return /token=([A-Za-z0-9_-]+)/.exec((await read(`/message/${id}`)).Text)?.[1];
+      for (const message of found.messages ?? []) {
+        const code = link.exec((await read(`/message/${message.ID}`)).Text)?.[1];
+        if (code) return code;
+      }
     } catch {
       return undefined;
     }
     await new Promise((resolve) => setTimeout(resolve, 300));
   }
+}
+
+const noEmail =
+  "No email in the test mailbox. Start it (node scripts/mailbox.mjs), and remove SMTP_URL from .env.local while running checks.";
+
+const verified = (expected: boolean) => (reply: Reply) =>
+  (reply.exchange.response.body as { user?: { verified?: boolean } } | null)?.user?.verified === expected
+    ? undefined
+    : `The account should be ${expected ? "verified" : "unverified"}.`;
+
+async function verification(target: Target) {
+  const { results, check } = checker(target);
+  const account = newAccount("verify");
+  const joined = await check("A new account is ready", "register", 201, { body: account });
+  await check("Signing up logs you in", "me", 200, { token: joined.token });
+  const code = await mailCode(account.email, "verify-email");
+  results.push({
+    title: "A verification email arrives on sign-up",
+    passed: Boolean(code),
+    note: code ? undefined : noEmail,
+    exchanges: [],
+  });
+  if (!code) return results;
+  const { token } = await check("You can log in before verifying", "login", 200, { body: account });
+  await check("The account starts unverified", "me", 200, { token }, verified(false));
+  await check("The code does nothing without logging in", "verify", 401, { body: { token: code } });
+  await check("The code verifies your email", "verify", 204, { token, body: { token: code } });
+  await check("The same code cannot be used twice", "verify", 400, { token, body: { token: code } });
+  await check("The account is now verified", "me", 200, { token }, verified(true));
+  return results;
 }
 
 async function reset(target: Target) {
@@ -135,11 +168,11 @@ async function reset(target: Target) {
   const changed = newAccount("reset").password;
   await check("A new account is ready", "register", 201, { body: account });
   await check("You can ask for a reset email", "forgot", 200, { body: { email: account.email } });
-  const token = await resetCode(account.email);
+  const token = await mailCode(account.email, "reset-password");
   results.push({
     title: "The email arrives with a reset code",
     passed: Boolean(token),
-    note: token ? undefined : "No email in the test mailbox. Run: docker compose up -d mail",
+    note: token ? undefined : noEmail,
     exchanges: [],
   });
   if (!token) return results;
@@ -152,7 +185,21 @@ async function reset(target: Target) {
   return results;
 }
 
-export const suites = { middleware, sessions, limits, reset };
+async function magic(target: Target) {
+  const { results, check } = checker(target);
+  const account = newAccount("magic");
+  await check("You can ask for a login link", "magicSend", 200, { body: { email: account.email } });
+  const code = await mailCode(account.email, "magic-link");
+  results.push({ title: "The email arrives with a login link", passed: Boolean(code), note: code ? undefined : noEmail, exchanges: [] });
+  if (!code) return results;
+  const { token } = await check("The link logs you in", "magicLogin", 200, { body: { token: code } });
+  await check("The account is made, and verified", "me", 200, { token }, verified(true));
+  await check("The same link cannot be used twice", "magicLogin", 400, { body: { token: code } });
+  await check("A made-up link is refused", "magicLogin", 400, { body: { token: "x".repeat(43) } });
+  return results;
+}
+
+export const suites = { middleware, sessions, limits, verification, reset, magic };
 export type Suite = keyof typeof suites | "all";
 
 export function isSuite(value: string): value is Suite {
