@@ -26,6 +26,23 @@ load-testing tools are not built yet.
 
 ## Create an app
 
+From the first release:
+
+```sh
+npm create tojikit          # or: pnpm create tojikit, yarn create tojikit, bun create tojikit
+npx tojikit                 # runs it without installing
+uvx tojikit                 # or: pip install tojikit, then: tojikit
+```
+
+It asks for a name, framework, database and login method. Or give them up front:
+
+```sh
+npx tojikit my-app --framework fastapi --database mongodb --auth google
+npx tojikit my-app --yes    # Express, PostgreSQL, email and password
+```
+
+Until then, from this repository:
+
 ```sh
 git clone https://github.com/aryynx/toji-kit.git
 cd toji-kit

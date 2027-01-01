@@ -1,0 +1,91 @@
+{
+  "version": "0.1.0",
+  "frameworks": {
+    "express": {
+      "label": "Express",
+      "language": "node",
+      "port": 4000,
+      "databasePortOffset": 0,
+      "dependencies": {
+        "express": "5.3.0"
+      },
+      "devDependencies": {
+        "@types/express": "5.0.6"
+      }
+    },
+    "fastapi": {
+      "label": "FastAPI",
+      "language": "python",
+      "port": 8000,
+      "databasePortOffset": 1,
+      "dependencies": {},
+      "devDependencies": {}
+    },
+    "fastify": {
+      "label": "Fastify",
+      "language": "node",
+      "port": 4100,
+      "databasePortOffset": 2,
+      "comingSoon": true,
+      "dependencies": {
+        "fastify": "5.12.10"
+      },
+      "devDependencies": {}
+    },
+    "elysia": {
+      "label": "Elysia",
+      "language": "node",
+      "port": 4200,
+      "databasePortOffset": 3,
+      "comingSoon": true,
+      "dependencies": {
+        "elysia": "1.4.34",
+        "@elysiajs/node": "1.4.5"
+      },
+      "devDependencies": {}
+    }
+  },
+  "databases": {
+    "postgres": "PostgreSQL",
+    "mongodb": "MongoDB"
+  },
+  "auth": {
+    "email-password": "Email and password",
+    "google": "Google",
+    "email-password,google": "Both"
+  },
+  "authMethods": [
+    "email-password",
+    "google"
+  ],
+  "coreLayers": [
+    "base",
+    "security",
+    "sessions/cookie"
+  ],
+  "nodeBase": {
+    "dependencies": {},
+    "devDependencies": {
+      "@types/node": "26.6.12",
+      "typescript": "7.1.2"
+    }
+  },
+  "emailPassword": {
+    "dependencies": {
+      "zod": "4.6.7",
+      "nodemailer": "11.4.1"
+    },
+    "devDependencies": {
+      "@types/nodemailer": "8.0.2"
+    },
+    "python": [
+      "argon2-cffi==25.1.0"
+    ]
+  },
+  "pythonBase": [
+    "fastapi==0.170.9",
+    "uvicorn==0.58.0",
+    "pydantic==2.14.4",
+    "python-dotenv==1.2.5"
+  ]
+}

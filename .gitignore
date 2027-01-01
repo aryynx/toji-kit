@@ -14,4 +14,13 @@ __pycache__/
 # The landing app is installed with pnpm
 landing/package-lock.json
 .generated/
+
+# Made while building the published packages
+packages/cli/dist/
+packages/cli/README.md
+packages/cli/LICENSE
+packages/cli-python/dist/
+packages/cli-python/tojikit/assets/
+packages/cli-python/README.md
+packages/cli-python/LICENSE
 .claude/

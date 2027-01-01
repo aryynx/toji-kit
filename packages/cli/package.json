@@ -1,8 +1,19 @@
 {
-  "name": "@tojikit/cli",
-  "version": "0.0.0",
-  "private": true,
+  "name": "tojikit",
+  "version": "0.1.0",
+  "description": "Create a backend you own, with login built in.",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/aryynx/toji-kit.git" },
+  "keywords": ["backend", "generator", "express", "fastapi", "authentication", "hackathon"],
   "type": "module",
+  "bin": { "tojikit": "dist/cli/index.js" },
+  "exports": { "./cli": "./dist/cli/index.js" },
+  "files": ["dist"],
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "node build.mjs"
+  },
   "dependencies": {
     "@clack/prompts": "1.9.1",
     "commander": "15.1.0"

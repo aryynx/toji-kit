@@ -8,7 +8,9 @@
 | Express, Fastify or Elysia routes, controllers, middleware | `packages/generators/<framework>/templates/` |
 | FastAPI app code | `packages/generators/fastapi/templates/` |
 | Database code | `packages/databases/postgres/` or `mongodb/` |
-| How apps are assembled | `packages/core/generator/generate.ts` |
+| How apps are assembled | `packages/core/generator/generate.ts`, and the same in `packages/cli-python/tojikit/generate.py` |
+| Choices and pinned versions | `packages/core/generator/manifest.json` |
+| The command line | `packages/cli/` (npm), `packages/cli-python/` (pip) |
 | The test page | `landing/` |
 
 Do not edit `.generated/`. It is built from the templates.
@@ -60,6 +62,8 @@ Node.js frameworks get the shared layer first, then their own. Make behaviour ch
 framework and both databases, so that each combination answers the same way.
 
 ## Rules
+
+- The two generators must make identical files. `pnpm test` checks every combination, and needs Python.
 
 - Pin dependency versions. Add a dependency only when the standard library cannot do the job.
 - Never store or log passwords, session tokens or reset codes in plain text.

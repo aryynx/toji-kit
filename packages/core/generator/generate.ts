@@ -16,38 +16,34 @@ import { parseArgs } from "node:util";
 
 const PACKAGES = fileURLToPath(new URL("../..", import.meta.url));
 
-// To add a framework: add it here and add its templates. Nothing else changes.
-export const FRAMEWORKS = {
-  express: {
-    language: "node",
-    port: 4000,
-    databasePortOffset: 0,
-    dependencies: { express: "5.3.0" },
-    devDependencies: { "@types/express": "5.0.6" },
-  },
-  fastapi: { language: "python", port: 8000, databasePortOffset: 1, dependencies: {}, devDependencies: {} },
-  fastify: {
-    language: "node",
-    port: 4100,
-    databasePortOffset: 2,
-    dependencies: { fastify: "5.12.10" },
-    devDependencies: {},
-  },
-  elysia: {
-    language: "node",
-    port: 4200,
-    databasePortOffset: 3,
-    dependencies: { elysia: "1.4.34", "@elysiajs/node": "1.4.5" },
-    devDependencies: {},
-  },
-} as const;
-export const DATABASES = ["postgres", "mongodb"] as const;
+// Choices and pinned versions. The Python generator reads the same file.
+export const MANIFEST = JSON.parse(readFileSync(new URL("manifest.json", import.meta.url), "utf8")) as {
+  version: string;
+  frameworks: Record<
+    string,
+    {
+      label: string;
+      language: "node" | "python";
+      port: number;
+      databasePortOffset: number;
+      comingSoon?: boolean;
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    }
+  >;
+  databases: Record<string, string>;
+  auth: Record<string, string>;
+  authMethods: string[];
+  coreLayers: string[];
+  nodeBase: { dependencies: Record<string, string>; devDependencies: Record<string, string> };
+  emailPassword: { dependencies: Record<string, string>; devDependencies: Record<string, string>; python: string[] };
+  pythonBase: string[];
+};
 
-type Framework = keyof typeof FRAMEWORKS;
-type Database = (typeof DATABASES)[number];
-
-export const AUTH_METHODS = ["email-password", "google"] as const;
-const CORE_LAYERS = ["base", "security", "sessions/cookie"];
+// To add a framework: add it to manifest.json and add its templates. Nothing else changes.
+export const FRAMEWORKS = MANIFEST.frameworks;
+export const DATABASES = Object.keys(MANIFEST.databases);
+export const AUTH_METHODS = MANIFEST.authMethods;
 
 /**
  * Keeps only what the chosen login methods need. In a template:
@@ -83,30 +79,14 @@ function prune(folder: string, chosen: readonly string[]) {
       prune(path, chosen);
       if (readdirSync(path).length === 0) rmdirSync(path);
     } else {
-      const text = readFileSync(path, "utf8").replaceAll("\r\n", "\n");
-      const selected = select(text, chosen);
+      const text = readFileSync(path, "utf8");
+      // Always written with Unix line endings, whatever the machine that published the templates.
+      const selected = select(text.replaceAll("\r\n", "\n"), chosen);
       if (selected === null) rmSync(path);
       else if (selected !== text) writeFileSync(path, selected);
     }
   }
 }
-
-const NODE_BASE = {
-  dependencies: {},
-  devDependencies: { "@types/node": "26.6.12", typescript: "7.1.2" },
-};
-// Added only when the app has email and password login.
-const EMAIL_PASSWORD = {
-  dependencies: { zod: "4.6.7", nodemailer: "11.4.1" },
-  devDependencies: { "@types/nodemailer": "8.0.2" },
-  python: ["argon2-cffi==25.1.0"],
-};
-const PYTHON_BASE = [
-  "fastapi==0.170.9",
-  "uvicorn==0.58.0",
-  "pydantic==2.14.4",
-  "python-dotenv==1.2.5",
-];
 
 function edit(file: string, change: (text: string) => string) {
   writeFileSync(file, change(readFileSync(file, "utf8")));
@@ -115,27 +95,27 @@ function edit(file: string, change: (text: string) => string) {
 export function generate(options: { framework: string; database: string; out: string; auth?: string }): string {
   const { framework, database } = options;
   const auth = [...new Set((options.auth ?? "email-password").split(",").map((item) => item.trim()))];
-  if (!auth.every((item) => (AUTH_METHODS as readonly string[]).includes(item))) {
+  if (!auth.every((item) => AUTH_METHODS.includes(item))) {
     throw new Error(`Unknown login method in "${options.auth}". Choose: ${AUTH_METHODS.join(", ")}.`);
   }
   const passwords = auth.includes("email-password");
   if (!Object.hasOwn(FRAMEWORKS, framework)) {
     throw new Error(`Unknown framework "${framework}". Choose: ${Object.keys(FRAMEWORKS).join(", ")}.`);
   }
-  if (!DATABASES.includes(database as Database)) {
+  if (!DATABASES.includes(database)) {
     throw new Error(`Unknown database "${database}". Choose: ${DATABASES.join(", ")}.`);
   }
   const out = resolve(options.out);
   // Never overwrite: the folder may hold code someone has edited.
-  if (existsSync(out)) throw new Error(`${out} already exists. Remove it or choose another --out.`);
+  if (existsSync(out)) throw new Error(`${out} already exists. Remove it or choose another name.`);
 
-  const chosen = FRAMEWORKS[framework as Framework];
+  const chosen = FRAMEWORKS[framework];
   const { language, port, databasePortOffset } = chosen;
   const db = JSON.parse(readFileSync(join(PACKAGES, "databases", database, "database.json"), "utf8"));
 
   mkdirSync(out, { recursive: true });
   const templates = join(PACKAGES, "generators", framework, "templates");
-  for (const layer of [...CORE_LAYERS, ...auth.map((method) => `auth/${method}`)]) {
+  for (const layer of [...MANIFEST.coreLayers, ...auth.map((method) => `auth/${method}`)]) {
     // Node frameworks share everything that does not touch the web framework.
     const sources = language === "node" ? [join(PACKAGES, "generators", "node", "templates"), templates] : [templates];
     for (const source of sources) {
@@ -152,14 +132,14 @@ export function generate(options: { framework: string; database: string; out: st
     edit(join(out, "package.json"), (text) => {
       const manifest = JSON.parse(text.replace("__NAME__", name));
       manifest.dependencies = {
-        ...NODE_BASE.dependencies,
-        ...(passwords ? EMAIL_PASSWORD.dependencies : {}),
+        ...MANIFEST.nodeBase.dependencies,
+        ...(passwords ? MANIFEST.emailPassword.dependencies : {}),
         ...chosen.dependencies,
         ...db.node.dependencies,
       };
       manifest.devDependencies = {
-        ...NODE_BASE.devDependencies,
-        ...(passwords ? EMAIL_PASSWORD.devDependencies : {}),
+        ...MANIFEST.nodeBase.devDependencies,
+        ...(passwords ? MANIFEST.emailPassword.devDependencies : {}),
         ...chosen.devDependencies,
         ...db.node.devDependencies,
       };
@@ -169,7 +149,7 @@ export function generate(options: { framework: string; database: string; out: st
       edit(join(out, file), (content) => content.replaceAll("__PORT__", String(port)));
     }
   } else {
-    const dependencies = [...PYTHON_BASE, ...(passwords ? EMAIL_PASSWORD.python : []), ...db.python.dependencies].map((item) => `\n  "${item}",`).join("");
+    const dependencies = [...MANIFEST.pythonBase, ...(passwords ? MANIFEST.emailPassword.python : []), ...db.python.dependencies].map((item) => `\n  "${item}",`).join("");
     edit(join(out, "pyproject.toml"), (text) =>
       text.replace("__NAME__", name).replace("__DEPENDENCIES__", `${dependencies}\n`),
     );

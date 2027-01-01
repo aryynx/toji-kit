@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tojikit"
+version = "0.1.0"
+description = "Create a backend you own, with login built in."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["backend", "generator", "express", "fastapi", "authentication", "hackathon"]
+
+[project.urls]
+Repository = "https://github.com/aryynx/toji-kit"
+
+[project.scripts]
+tojikit = "tojikit.cli:main"
+
+[tool.hatch.build]
+# Copied in by build.py and ignored by git, so they have to be named here.
+artifacts = ["tojikit/assets/**"]
