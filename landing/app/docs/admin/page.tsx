@@ -9,8 +9,7 @@ export default function Admin() {
     <>
       <h1>Admin role</h1>
       <p className={styles.note}>
-        Not in the published release (0.3.0) yet. Apps created with it have no admin role. It is coming in the next
-        release.
+        Added in 0.4.0. Apps made with an earlier version have no admin role.
       </p>
       <p className={styles.lead}>
         Everyone signs up as a user. Only a command run on the server makes an admin; no web route can grant the role.

@@ -11,7 +11,7 @@ export default function Resources() {
       <h1>Your own data</h1>
       <p className={styles.lead}>One command adds routes, database code and tests for a new kind of record.</p>
       <p className={styles.note}>
-        This is newer than version 0.3.0 on npm and PyPI. It works for Express and FastAPI.
+        Added in 0.4.0. It works for Express and FastAPI.
       </p>
 
       <h2>Add a resource</h2>
