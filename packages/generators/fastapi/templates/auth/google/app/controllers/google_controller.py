@@ -11,8 +11,8 @@ from fastapi.responses import RedirectResponse
 from app.repositories.types import Repository
 from app.services.google_provider import Attempt, GoogleConfig, authorization_url, exchange_code, new_attempt
 from app.services.google_service import sign_in_with_google
-from app.services.session_service import session_user, start_session
-from app.utils.cookies import read_session_cookie, set_session_cookie
+from app.services.session_service import start_session
+from app.utils.cookies import set_session_cookie
 
 ATTEMPT = "oauth"
 PATH = "/auth/google"
@@ -53,10 +53,7 @@ class GoogleController:
             logging.error("Google sign-in failed: %s", error)
             return self._back("google_failed")
 
-        token = read_session_cookie(request)
-        user = sign_in_with_google(self.repo, identity, session_user(self.repo, token) if token else None)
-        if user is None:
-            return self._back("login_to_link")
+        user = sign_in_with_google(self.repo, identity)
         response = self._back()
         set_session_cookie(response, start_session(self.repo, user.id), self.production)
         return response

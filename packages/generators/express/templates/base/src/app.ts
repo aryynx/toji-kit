@@ -6,7 +6,9 @@ import { handleError, notFound } from "./middleware/errors.ts";
 import { securityHeaders } from "./middleware/headers.ts";
 import type { Repository } from "./repositories/repository.types.ts";
 import { authRoutes } from "./routes/auth.routes.ts"; // #email-password
+import { verificationRoutes } from "./routes/verification.routes.ts"; // #email-password
 import { googleRoutes } from "./routes/google.routes.ts"; // #google
+import { magicLinkRoutes } from "./routes/magic-link.routes.ts"; // #magic-link
 import { sessionRoutes } from "./routes/session.routes.ts";
 import type { Services } from "./services/index.ts";
 import { MAX_BODY_BYTES } from "./utils/security-headers.ts";
@@ -30,7 +32,9 @@ export function createApp(repo: Repository, services: Services, options: AppOpti
   // Add your own routes here, next to this one.
   app.use("/auth", sessionRoutes(repo, options));
   app.use("/auth", authRoutes(repo, services.mailer, options)); // #email-password
+  app.use("/auth", verificationRoutes(repo, services.mailer, options)); // #email-password
   app.use("/auth", googleRoutes(repo, options)); // #google
+  app.use("/auth", magicLinkRoutes(repo, services.mailer, options)); // #magic-link
   app.use(notFound, handleError);
   return app;
 }

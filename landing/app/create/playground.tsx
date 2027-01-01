@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Action, Exchange, Target } from "@/lib/backend";
 import type { CheckResult, Suite } from "@/lib/checks";
 import styles from "./create.module.css";
@@ -23,6 +23,8 @@ const suites: { id: Suite; name: string }[] = [
   { id: "sessions", name: "Sessions" },
   { id: "limits", name: "Rate limit" },
   { id: "reset", name: "Password reset" },
+  { id: "verification", name: "Email verification" },
+  { id: "magic", name: "Magic link" },
 ];
 
 const headers: HeadersInit = { "content-type": "application/json", "x-tojikit": "1" };
@@ -30,15 +32,21 @@ const headers: HeadersInit = { "content-type": "application/json", "x-tojikit": 
 function sentence(action: Action, exchange: Exchange): string {
   const { status, body } = exchange.response;
   if (status === 0) return String(body);
-  const data = body as { user?: { email?: string }; error?: { message?: string } } | null;
+  const data = body as { user?: { email?: string; verified?: boolean }; error?: { message?: string } } | null;
+  if (action === "verify" && status === 401) return "This browser is not logged in to that account. Log in below, then press Verify my email again.";
   if (data?.error?.message) return data.error.message;
   if (status >= 400) return `That did not work (status ${status}).`;
-  if (action === "forgot") return "Reset email sent. Open the test mailbox to get the code.";
+  if (action === "forgot") return "If that email has an account, a reset link is on its way. Open it from your inbox.";
   if (action === "reset") return "Password changed. Log in with the new one.";
-  if (action === "register") return "Account created. You can log in now.";
+  if (action === "register") return "Account created and you are logged in. We emailed you a link to verify your email.";
+  if (action === "sendVerification") return "Verification email sent, unless you are already verified.";
+  if (action === "verify") return "Your email is verified.";
+  if (action === "magicSend") return "Login link sent. Open it from your inbox within 15 minutes.";
+  if (action === "magicLogin") return "You are logged in with the link.";
   if (action === "login") return "You are logged in.";
   if (action === "logout") return "You are logged out.";
-  return `You are ${data?.user?.email ?? "logged in"}.`;
+  if (!data?.user?.email) return "You are logged in.";
+  return `You are ${data.user.email}, ${data.user.verified ? "verified" : "not verified yet"}.`;
 }
 
 function Code({ exchange }: { exchange: Exchange }) {
@@ -54,11 +62,29 @@ function Code({ exchange }: { exchange: Exchange }) {
 
 const googleResults: Record<string, string> = {
   ok: "Signed in with Google. Press Who am I? to see your account.",
-  login_to_link: "This email already has an account. Log in with its password, then continue with Google to link them.",
   google_failed: "Google sign-in failed. Try again.",
 };
 
-type Returned = { target?: string; google?: string };
+// Light unless the person picked dark. Their choice is remembered in this browser.
+const themeListeners = new Set<() => void>();
+const readTheme = () => (localStorage.getItem("tojikit-theme") === "dark" ? "dark" : "light");
+function watchTheme(listener: () => void) {
+  themeListeners.add(listener);
+  return () => void themeListeners.delete(listener);
+}
+function saveTheme(theme: string) {
+  localStorage.setItem("tojikit-theme", theme);
+  themeListeners.forEach((listener) => listener());
+}
+
+type Returned = { target?: string; google?: string; page?: string; code?: string };
+
+/** What to show someone who has just opened a link from an email. The link's code stays out of sight. */
+const arrivals = {
+  "magic-link": { title: "Your login link", hint: "Press the button to finish logging in.", button: "Log in", action: "magicLogin" },
+  "verify-email": { title: "Confirm your email", hint: "You need to be logged in to the account you signed up with.", button: "Verify my email", action: "verify" },
+  "reset-password": { title: "Choose a new password", hint: "At least 8 characters.", button: "Save new password", action: "reset" },
+} as const;
 
 export default function Playground({ returned }: { returned: Returned }) {
   const [startFramework, startDatabase] = returned.target?.split("-") ?? [];
@@ -70,8 +96,13 @@ export default function Playground({ returned }: { returned: Returned }) {
   const [running, setRunning] = useState<Record<string, boolean>>({});
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [code, setCode] = useState("");
+  const [arrived, setArrived] = useState(() =>
+    returned.page && returned.code && Object.hasOwn(arrivals, returned.page)
+      ? { ...arrivals[returned.page as keyof typeof arrivals], code: returned.code }
+      : undefined,
+  );
   const [busy, setBusy] = useState("");
+  const theme = useSyncExternalStore(watchTheme, readTheme, () => "light");
   const [answer, setAnswer] = useState<{ ok: boolean; text: string; exchange?: Exchange } | undefined>(() => {
     const text = googleResults[returned.google ?? ""];
     return text ? { ok: returned.google === "ok", text } : undefined;
@@ -117,18 +148,26 @@ export default function Playground({ returned }: { returned: Returned }) {
   }
 
   async function act(action: Action) {
+    const token = arrived?.code ?? "";
     setBusy(action);
     const post = action !== "me" && action !== "health";
     try {
       const response = await fetch(`/api/try/${target}/${action}`, {
         method: post ? "POST" : "GET",
         headers,
-        body: post && action !== "logout" ? JSON.stringify({ email, password, token: code.trim() }) : undefined,
+        body: post && action !== "logout" ? JSON.stringify({ email, password, token }) : undefined,
       });
       if (!response.ok) throw new Error((await response.json()).message);
       const { exchange } = (await response.json()) as { exchange: Exchange };
       const { status } = exchange.response;
-      setAnswer({ ok: status >= 200 && status < 300, text: sentence(action, exchange), exchange });
+      const ok = status >= 200 && status < 300;
+      setAnswer({ ok, text: sentence(action, exchange), exchange });
+      if (ok && action === arrived?.action) {
+        // Used up: drop it from the page and the address bar.
+        setArrived(undefined);
+        setPassword("");
+        window.history.replaceState(null, "", `/create?target=${target}`);
+      }
     } catch (error) {
       setAnswer({ ok: false, text: error instanceof Error ? error.message : "Something failed." });
     } finally {
@@ -163,7 +202,7 @@ export default function Playground({ returned }: { returned: Returned }) {
   );
 
   return (
-    <main className={styles.page}>
+    <main className={styles.page} data-theme={theme}>
       <aside className={styles.rail}>
         <div className={styles.brand}>
           <Logo className={styles.mark} />
@@ -209,6 +248,10 @@ export default function Playground({ returned }: { returned: Returned }) {
             </button>
           ))}
         </nav>
+
+        <button type="button" className={styles.theme} onClick={() => saveTheme(theme === "dark" ? "light" : "dark")}>
+          {theme === "dark" ? "Light theme" : "Dark theme"}
+        </button>
       </aside>
 
       <div className={styles.main}>
@@ -230,6 +273,33 @@ export default function Playground({ returned }: { returned: Returned }) {
         {tab === "Account" && (
           <div key="account" className={styles.split}>
             <section className={styles.card}>
+              {arrived && (
+                <form
+                  className={`${styles.form} ${styles.arrived}`}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void act(arrived.action);
+                  }}
+                >
+                  <h2>{arrived.title}</h2>
+                  <p>{arrived.hint}</p>
+                  {arrived.action === "reset" && (
+                    <label>
+                      New password
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        required
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                      />
+                    </label>
+                  )}
+                  <button type="submit" className={styles.primary} disabled={Boolean(busy)}>
+                    {arrived.button}
+                  </button>
+                </form>
+              )}
               <form onSubmit={signUp} className={styles.form}>
                 <label>
                   Email
@@ -257,31 +327,26 @@ export default function Playground({ returned }: { returned: Returned }) {
                     Sign up
                   </button>
                   {button("Log in", "login")}
-                  {button("Who am I?", "me")}
-                  {button("Log out", "logout")}
+                  {button("Forgot password", "forgot")}
                 </div>
               </form>
-              <a className={styles.google} href={`/google/${target}?start`}>
-                Continue with Google
-              </a>
-              <details className={styles.more}>
-                <summary>Forgot password</summary>
-                <div className={styles.form}>
-                  <p>
-                    Send the email, open the{" "}
-                    <a href="http://127.0.0.1:8025" target="_blank" rel="noreferrer">
-                      test mailbox
-                    </a>
-                    , and copy the code after <code>token=</code>.
-                  </p>
-                  <div className={styles.actions}>{button("Send reset email", "forgot")}</div>
-                  <label>
-                    Reset code
-                    <input autoComplete="off" value={code} onChange={(event) => setCode(event.target.value)} />
-                  </label>
-                  <div className={styles.actions}>{button("Set new password", "reset")}</div>
+              <div className={styles.other}>
+                <p>Or without a password</p>
+                <button type="button" className={styles.google} disabled={Boolean(busy)} onClick={() => act("magicSend")}>
+                  Email me a login link
+                </button>
+                <a className={styles.google} href={`/google/${target}?start`}>
+                  Continue with Google
+                </a>
+              </div>
+              <div className={styles.account}>
+                <p>Your account</p>
+                <div className={styles.actions}>
+                  {button("Who am I?", "me")}
+                  {button("Resend verification email", "sendVerification")}
+                  {button("Log out", "logout")}
                 </div>
-              </details>
+              </div>
             </section>
 
             <section className={styles.card} aria-live="polite">

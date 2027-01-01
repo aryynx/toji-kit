@@ -1,6 +1,6 @@
 {
   "name": "tojikit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Create a backend you own, with login built in.",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/aryynx/toji-kit.git" },

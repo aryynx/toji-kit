@@ -15,5 +15,5 @@ export async function authenticate(users: PasswordRepository, email: string, pas
   const found = await users.findCredentials(email);
   const matches = await verifyPassword(password, found?.passwordHash ?? decoy);
   if (!found || !matches) throw new HttpError(401, "Wrong email or password.");
-  return { id: found.id, email: found.email };
+  return { id: found.id, email: found.email, verified: found.verified };
 }

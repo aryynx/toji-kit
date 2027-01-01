@@ -24,17 +24,17 @@ class PostgresPasswordRepository:
             if connection.execute(statement).scalar_one_or_none() is None:
                 return None
             connection.execute(insert(password_credentials).values(user_id=user_id, password_hash=password_hash))
-        return User(str(user_id), email)
+        return User(str(user_id), email, False)
 
     def find_credentials(self, email: str) -> StoredUser | None:
         statement = (
-            select(users.c.id, users.c.email, password_credentials.c.password_hash)
+            select(users.c.id, users.c.email, users.c.email_verified, password_credentials.c.password_hash)
             .join(password_credentials, password_credentials.c.user_id == users.c.id)
             .where(users.c.email == email)
         )
         with self.engine.connect() as connection:
             row = connection.execute(statement).first()
-        return StoredUser(str(row.id), row.email, row.password_hash) if row else None
+        return StoredUser(str(row.id), row.email, row.email_verified, row.password_hash) if row else None
 
     def set_password(self, user_id: str, password_hash: str) -> None:
         statement = postgres_insert(password_credentials).values(user_id=uuid.UUID(user_id), password_hash=password_hash)

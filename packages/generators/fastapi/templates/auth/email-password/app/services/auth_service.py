@@ -20,4 +20,4 @@ def authenticate(users: PasswordRepository, email: str, password: str) -> User:
     matches = verify_password(password, found.password_hash if found else DECOY)
     if found is None or not matches:
         raise HTTPException(401, "Wrong email or password.")
-    return User(found.id, found.email)
+    return User(found.id, found.email, found.verified)

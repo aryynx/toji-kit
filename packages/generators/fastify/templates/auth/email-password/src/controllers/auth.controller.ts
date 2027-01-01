@@ -7,6 +7,7 @@ import { authenticate, register } from "../services/auth.service.ts";
 import type { Mailer } from "../services/mail.service.ts";
 import { requestReset, resetPassword } from "../services/password-reset.service.ts";
 import { startSession } from "../services/session.service.ts";
+import { requestVerification } from "../services/verification.service.ts";
 import { sessionCookie } from "../utils/cookie.ts";
 import { parseCredentials, parseEmail, parseReset } from "../validators/auth.validator.ts";
 
@@ -16,8 +17,12 @@ const SENT = { message: "If that email has an account, a reset link is on its wa
 export function authController(repo: Repository, mailer: Mailer, options: AppOptions) {
   async function signUp(request: FastifyRequest, reply: FastifyReply) {
     const { email, password } = parseCredentials(request.body);
+    const user = await register(repo, email, password);
+    await requestVerification(repo, mailer, options.appUrl, user);
+    // Signed in straight away, so the link in the email works in this browser.
+    reply.header("set-cookie", sessionCookie(await startSession(repo, user.id), options.production));
     reply.status(201);
-    return { user: await register(repo, email, password) };
+    return { user };
   }
 
   async function logIn(request: FastifyRequest, reply: FastifyReply) {

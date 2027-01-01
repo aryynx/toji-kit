@@ -1,7 +1,13 @@
 // What the person chose, and what to tell them afterwards.
-export type Answers = { name: string; framework: string; database: string; auth: string };
+export type Answers = { name: string; type: string; framework: string; database: string; auth: string };
 
-export const DEFAULTS: Answers = { name: "my-app", framework: "express", database: "postgres", auth: "email-password" };
+export const DEFAULTS: Answers = {
+  name: "my-app",
+  type: "auth",
+  framework: "express",
+  database: "postgres",
+  auth: "email-password",
+};
 
 /** npm, pnpm, yarn and bun each say who they are when they run a package. */
 export function packageManager(userAgent = ""): string {
@@ -10,7 +16,7 @@ export function packageManager(userAgent = ""): string {
 }
 
 export function nextSteps(answers: Answers, language: string, manager: string): string[] {
-  const passwords = answers.auth.includes("email-password");
+  const mails = /email-password|magic-link/.test(answers.auth);
   const run =
     language === "python"
       ? ["uv sync", "uv run python -m app"]
@@ -18,7 +24,7 @@ export function nextSteps(answers: Answers, language: string, manager: string): 
   return [
     `cd ${answers.name}`,
     "cp .env.example .env",
-    `docker compose up -d db${passwords ? " mail" : ""}`,
+    `docker compose up -d db${mails ? " mail" : ""}`,
     ...run,
   ];
 }

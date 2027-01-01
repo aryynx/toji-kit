@@ -9,6 +9,8 @@ from typing import Protocol
 class User:
     id: str
     email: str
+    # This person has proved the email is theirs.
+    verified: bool
 
 
 # #if email-password
@@ -24,6 +26,14 @@ class UserRepository(Protocol):
     def create_user(self, email: str) -> User | None:
         """Returns None when the email is already registered."""
 
+    def mark_email_verified(self, user_id: str) -> None: ...  # #email-password
+
+    # #if google|magic-link
+    def claim_account(self, user_id: str) -> None:
+        """For someone who just proved they own the email. If the account was never verified, whoever
+        made it may be someone else, so its password and logins are removed. Marks it verified."""
+    # #endif
+
 
 # #if email-password
 class PasswordRepository(Protocol):
@@ -34,13 +44,17 @@ class PasswordRepository(Protocol):
 
     def set_password(self, user_id: str, password_hash: str) -> None:
         """Adds a password to an account, or replaces it."""
+# #endif
 
 
-class ResetTokenRepository(Protocol):
-    def create_reset_token(self, token_hash: str, user_id: str, expires_at: datetime) -> None: ...
+# #if email-password|magic-link
+class EmailTokenRepository(Protocol):
+    """Links sent by email. purpose is "reset", "verify" or "magic", and one never works as another."""
 
-    def take_reset_token(self, token_hash: str) -> str | None:
-        """Removes the token and returns its user, so each token works once."""
+    def create_email_token(self, token_hash: str, subject: str, purpose: str, expires_at: datetime) -> None: ...
+
+    def take_email_token(self, token_hash: str, purpose: str) -> str | None:
+        """Removes the token and returns who it was for (a user id or an email), so each token works once."""
 # #endif
 
 
@@ -63,13 +77,6 @@ class SessionRepository(Protocol):
     def delete_user_sessions(self, user_id: str) -> None: ...
 
 
-class ResetTokenRepository(Protocol):
-    def create_reset_token(self, token_hash: str, user_id: str, expires_at: datetime) -> None: ...
-
-    def take_reset_token(self, token_hash: str) -> str | None:
-        """Removes the token and returns its user, so each token works once."""
-
-
 class RateLimitRepository(Protocol):
     def hit(self, key: str, window_seconds: int) -> tuple[int, datetime]:
         """Counts one attempt. Shared by every copy of the app."""
@@ -78,7 +85,7 @@ class RateLimitRepository(Protocol):
 class Repository(
     UserRepository,
     PasswordRepository,  # #email-password
-    ResetTokenRepository,  # #email-password
+    EmailTokenRepository,  # #email-password|magic-link
     OAuthRepository,  # #google
     SessionRepository,
     RateLimitRepository,

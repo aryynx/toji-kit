@@ -13,11 +13,13 @@ async function handle(request: NextRequest, { params }: Context) {
   }
 
   let body: unknown;
-  if (["register", "login", "forgot", "reset"].includes(action)) {
+  if (["register", "login", "forgot", "reset", "verify", "magicSend", "magicLogin"].includes(action)) {
     const input = await request.json().catch(() => null);
     const pick = (name: string) => String(input?.[name] ?? "");
     body =
-      action === "forgot"
+      action === "verify" || action === "magicLogin"
+        ? { token: pick("token") }
+        : action === "forgot" || action === "magicSend"
         ? { email: pick("email") }
         : action === "reset"
           ? { token: pick("token"), password: pick("password") }

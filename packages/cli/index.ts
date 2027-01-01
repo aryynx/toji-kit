@@ -8,9 +8,10 @@ const program = new Command("tojikit")
   .description("Create a backend you own, with login built in.")
   .version(MANIFEST.version)
   .argument("[name]", "folder to create")
+  .option("--type <name>", "auth (more coming soon)")
   .option("--framework <name>", "express or fastapi")
   .option("--database <name>", Object.keys(MANIFEST.databases).join(" or "))
-  .option("--auth <methods>", "email-password, google or email-password,google")
+  .option("--auth <methods>", "any of email-password, google, magic-link, separated by commas")
   .option("-y, --yes", "ask nothing and use the defaults")
   .action(async (name: string | undefined, options) => {
     const { yes, ...given } = options;

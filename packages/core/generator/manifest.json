@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "frameworks": {
     "express": {
       "label": "Express",
@@ -49,14 +49,32 @@
     "postgres": "PostgreSQL",
     "mongodb": "MongoDB"
   },
+  "types": {
+    "auth": {
+      "label": "Authentication only"
+    },
+    "dashboard": {
+      "label": "Dashboard",
+      "comingSoon": true
+    },
+    "crm": {
+      "label": "CRM",
+      "comingSoon": true
+    },
+    "ecommerce": {
+      "label": "E-commerce",
+      "comingSoon": true
+    }
+  },
   "auth": {
     "email-password": "Email and password",
     "google": "Google",
-    "email-password,google": "Both"
+    "magic-link": "Magic link (by email)"
   },
   "authMethods": [
     "email-password",
-    "google"
+    "google",
+    "magic-link"
   ],
   "coreLayers": [
     "base",
@@ -70,14 +88,16 @@
       "typescript": "7.1.2"
     }
   },
-  "emailPassword": {
+  "mail": {
     "dependencies": {
       "zod": "4.6.7",
       "nodemailer": "11.4.1"
     },
     "devDependencies": {
       "@types/nodemailer": "8.0.2"
-    },
+    }
+  },
+  "emailPassword": {
     "python": [
       "argon2-cffi==25.1.0"
     ]

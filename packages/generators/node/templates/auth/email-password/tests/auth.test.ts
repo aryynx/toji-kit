@@ -8,16 +8,17 @@ import type { Repository, StoredUser } from "../src/repositories/repository.type
 
 const users = new Map<string, StoredUser>();
 const active = new Map<string, string>();
-const resets = new Map<string, string>();
+const tokens = new Map<string, { subject: string; purpose: string }>();
 const counts = new Map<string, number>();
 const mail: string[] = [];
 const byId = (id?: string) => [...users.values()].find((user) => user.id === id);
 const add = (email: string, passwordHash: string) => {
   if (users.has(email)) return null;
-  const user = { id: String(users.size + 1), email, passwordHash };
+  const user = { id: String(users.size + 1), email, verified: false, passwordHash };
   users.set(email, user);
-  return { id: user.id, email };
+  return { id: user.id, email, verified: false };
 };
+const publicUser = ({ id, email, verified }: StoredUser) => ({ id, email, verified });
 
 const repo: Repository = {
   init: async () => {},
@@ -25,21 +26,27 @@ const repo: Repository = {
   createUser: async (email) => add(email, ""),
   createUserWithPassword: async (email, passwordHash) => add(email, passwordHash),
   findUserByEmail: async (email) => users.get(email) ?? null,
+  markEmailVerified: async (userId) => void (byId(userId)!.verified = true),
+  claimAccount: async () => {}, // #google|magic-link
   findCredentials: async (email) => users.get(email) ?? null,
   setPassword: async (userId, passwordHash) => void (byId(userId)!.passwordHash = passwordHash),
   findUserByOAuth: async () => null, // #google
   linkOAuth: async () => {}, // #google
   createSession: async (tokenHash, userId) => void active.set(tokenHash, userId),
-  findSessionUser: async (tokenHash) => byId(active.get(tokenHash)) ?? null,
+  findSessionUser: async (tokenHash) => {
+    const user = byId(active.get(tokenHash));
+    return user ? publicUser(user) : null;
+  },
   deleteSession: async (tokenHash) => void active.delete(tokenHash),
   deleteUserSessions: async (userId) => {
     for (const [token, owner] of active) if (owner === userId) active.delete(token);
   },
-  createResetToken: async (tokenHash, userId) => void resets.set(tokenHash, userId),
-  takeResetToken: async (tokenHash) => {
-    const userId = resets.get(tokenHash) ?? null;
-    resets.delete(tokenHash);
-    return userId;
+  createEmailToken: async (tokenHash, subject, purpose) => void tokens.set(tokenHash, { subject, purpose }),
+  takeEmailToken: async (tokenHash, purpose) => {
+    const found = tokens.get(tokenHash);
+    if (found?.purpose !== purpose) return null;
+    tokens.delete(tokenHash);
+    return found.subject;
   },
   hit: async (key, windowMs) => {
     counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -48,6 +55,7 @@ const repo: Repository = {
 };
 
 const mailer = { send: async (_to: string, _subject: string, text: string) => void mail.push(text) };
+const tokenFrom = (page: string) => mail.findLast((text) => text.includes(`/${page}?token=`))!.match(/token=([\w-]+)/)![1];
 const options = {
   production: false,
   appUrl: "http://app.test",
@@ -84,9 +92,9 @@ test("sign up, log in, read the account, log out", async () => {
 test("forgotten password: one-time link, old sessions end", async () => {
   const { cookie } = await logIn(account);
   assert.equal((await post("/auth/forgot-password", { email: "nobody@example.test" })).status, 200);
-  assert.equal(mail.length, 0);
+  assert.equal(mail.filter((text) => text.includes("/reset-password")).length, 0);
   assert.equal((await post("/auth/forgot-password", { email: account.email })).status, 200);
-  const token = mail[0].match(/token=([\w-]+)/)![1];
+  const token = tokenFrom("reset-password");
 
   const reset = { token, password: "a-new-password" };
   assert.equal((await post("/auth/reset-password", reset)).status, 204);
@@ -94,6 +102,33 @@ test("forgotten password: one-time link, old sessions end", async () => {
   assert.equal((await me(cookie)).status, 401);
   assert.equal((await logIn(account)).status, 401);
   assert.equal((await logIn({ ...account, password: reset.password })).status, 200);
+});
+
+test("email verification: only the account's owner, logged in, and once", async () => {
+  const owner = { email: "owner@example.test", password: "correct-horse" };
+  const signedUp = await post("/auth/register", owner);
+  // Signing up logs you in.
+  assert.equal((await me(signedUp.headers.getSetCookie()[0].split(";")[0])).status, 200);
+  const token = tokenFrom("verify-email");
+  const { cookie } = await logIn(owner);
+  const read = async () => ((await (await me(cookie)).json()) as { user: { verified: boolean } }).user.verified;
+  assert.equal(await read(), false);
+  // Neither someone who is not logged in, nor another account, can use the link.
+  assert.equal((await post("/auth/verify-email", { token })).status, 401);
+  await post("/auth/register", { email: "other@example.test", password: "correct-horse" });
+  const other = await logIn({ email: "other@example.test", password: "correct-horse" });
+  const theirs = tokenFrom("verify-email");
+  assert.equal((await post("/auth/verify-email", { token: theirs }, { cookie })).status, 400);
+  assert.equal(await read(), false);
+
+  assert.equal((await post("/auth/send-verification", undefined, { cookie })).status, 204);
+  const fresh = tokenFrom("verify-email");
+  // A verification code cannot reset a password.
+  assert.equal((await post("/auth/reset-password", { token: fresh, password: "another-one" })).status, 400);
+  assert.equal((await post("/auth/verify-email", { token: fresh }, { cookie })).status, 204);
+  assert.equal((await post("/auth/verify-email", { token: fresh }, { cookie })).status, 400);
+  assert.equal(await read(), true);
+  assert.equal((await me(other.cookie)).status, 200);
 });
 
 test("refuses bad input, missing CSRF header and password guessing", async () => {

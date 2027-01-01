@@ -9,8 +9,8 @@ from app.services.google_provider import GoogleConfig  # #google
 @dataclass(frozen=True)
 class Env:
     database_url: str
-    smtp_url: str  # #email-password
-    mail_from: str  # #email-password
+    smtp_url: str  # #email-password|magic-link
+    mail_from: str  # #email-password|magic-link
     app_url: str
     host: str
     port: int
@@ -32,8 +32,8 @@ def load_env() -> Env:
         raise SystemExit("PORT must be a number from 1 to 65535.")
     return Env(
         database_url=_required("DATABASE_URL"),
-        smtp_url=_required("SMTP_URL"),  # #email-password
-        mail_from=os.environ.get("MAIL_FROM", "no-reply@example.test"),  # #email-password
+        smtp_url=_required("SMTP_URL"),  # #email-password|magic-link
+        mail_from=os.environ.get("MAIL_FROM", "no-reply@example.test"),  # #email-password|magic-link
         # #if google
         google=GoogleConfig(
             client_id=_required("GOOGLE_CLIENT_ID"),

@@ -19,3 +19,8 @@ export function requireAuth(sessions: SessionRepository) {
     request.user = user;
   };
 }
+
+/** Use as a preHandler after requireAuth on routes that need a verified email. */
+export async function requireVerified(request: FastifyRequest) {
+  if (!request.user?.verified) throw new HttpError(403, "Verify your email first.");
+}

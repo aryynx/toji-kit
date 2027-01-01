@@ -9,10 +9,11 @@ import type { Repository, User } from "../src/repositories/repository.types.ts";
 const users: User[] = [];
 const links = new Map<string, string>();
 const sessions = new Map<string, string>();
+const passwords = new Map<string, string>();
 const byId = (id?: string) => users.find((user) => user.id === id) ?? null;
 const add = async (email: string) => {
   if (users.some((user) => user.email === email)) return null;
-  const user = { id: String(users.length + 1), email };
+  const user = { id: String(users.length + 1), email, verified: false };
   users.push(user);
   return user;
 };
@@ -22,6 +23,14 @@ const repo: Repository = {
   close: async () => {},
   createUser: add,
   findUserByEmail: async (email) => users.find((user) => user.email === email) ?? null,
+  markEmailVerified: async (userId) => void (byId(userId)!.verified = true), // #email-password
+  claimAccount: async (userId) => {
+    const user = byId(userId)!;
+    if (user.verified) return;
+    passwords.delete(userId);
+    for (const [token, owner] of sessions) if (owner === userId) sessions.delete(token);
+    user.verified = true;
+  },
   findUserByOAuth: async (provider, subject) => byId(links.get(`${provider}:${subject}`)),
   linkOAuth: async (provider, subject, userId) => void links.set(`${provider}:${subject}`, userId),
   createSession: async (tokenHash, userId) => void sessions.set(tokenHash, userId),
@@ -32,8 +41,8 @@ const repo: Repository = {
   createUserWithPassword: async () => null, // #email-password
   findCredentials: async () => null, // #email-password
   setPassword: async () => {}, // #email-password
-  createResetToken: async () => {}, // #email-password
-  takeResetToken: async () => null, // #email-password
+  createEmailToken: async () => {}, // #email-password|magic-link
+  takeEmailToken: async () => null, // #email-password|magic-link
 };
 
 // What the pretend Google says about the person signing in.
@@ -47,7 +56,7 @@ const google = {
 };
 
 const services = {
-  mailer: { send: async () => {} }, // #email-password
+  mailer: { send: async () => {} }, // #email-password|magic-link
 };
 const app = createApp(repo, services, { production: false, appUrl: "http://app.test/home", google });
 const server = await listen(app, 0, "127.0.0.1");
@@ -89,11 +98,28 @@ test("a new person is signed in, and gets the same account next time", async () 
   assert.equal(users.length, 1);
 });
 
-test("an existing account is not taken over by a matching email", async () => {
-  await add("owner@example.test");
+test("signing up first with someone's email does not keep a way in", async () => {
+  const planted = await add("owner@example.test");
+  passwords.set(planted!.id, "attackers-password");
+  await repo.createSession("attackers-session", planted!.id, new Date(Date.now() + 60_000));
+
   const result = await signIn("owner@example.test", "g-2");
-  assert.equal(result.location, "http://app.test/home?error=login_to_link");
-  assert.equal(result.session, undefined);
+  assert.equal(result.location, "http://app.test/home");
+  assert.equal(passwords.has(planted!.id), false);
+  assert.equal(sessions.has("attackers-session"), false);
+  const me = await get("/auth/me", result.session);
+  assert.equal(((await me.json()) as { user: User }).user.verified, true);
+});
+
+test("a verified account keeps its password when Google is added", async () => {
+  const known = await add("known@example.test");
+  known!.verified = true;
+  passwords.set(known!.id, "their-password");
+  await repo.createSession("their-session", known!.id, new Date(Date.now() + 60_000));
+
+  await signIn("known@example.test", "g-4");
+  assert.equal(passwords.get(known!.id), "their-password");
+  assert.equal(sessions.has("their-session"), true);
 });
 
 test("refuses a forged return and an answer meant for someone else", async () => {

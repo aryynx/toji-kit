@@ -2,6 +2,7 @@ import { type Db, ObjectId } from "mongodb";
 import type { SessionDoc } from "../models/session.model.ts";
 import type { UserDoc } from "../models/user.model.ts";
 import type { SessionRepository } from "./repository.types.ts";
+import { toUser } from "./user.repository.ts";
 
 export function sessionRepository(db: Db): SessionRepository {
   const users = db.collection<UserDoc>("users");
@@ -13,7 +14,7 @@ export function sessionRepository(db: Db): SessionRepository {
     async findSessionUser(tokenHash) {
       const session = await sessions.findOne({ _id: tokenHash, expiresAt: { $gt: new Date() } });
       const user = session && (await users.findOne({ _id: session.userId }));
-      return user && { id: user._id.toHexString(), email: user.email };
+      return user && toUser(user);
     },
     async deleteSession(tokenHash) {
       await sessions.deleteOne({ _id: tokenHash });

@@ -11,6 +11,7 @@ from app.services.auth_service import authenticate, register
 from app.services.mail_service import MailSender
 from app.services.password_reset_service import request_reset, reset_password
 from app.services.session_service import start_session
+from app.services.verification_service import request_verification
 from app.utils.cookies import set_session_cookie
 from app.validators.auth_validator import parse_credentials, parse_email, parse_reset
 
@@ -22,9 +23,13 @@ class AuthController:
         self.app_url = app_url
         self.production = production
 
-    def sign_up(self, body: Any) -> dict:
+    def sign_up(self, response: Response, body: Any) -> dict:
         email, password = parse_credentials(body)
-        return {"user": asdict(register(self.repo, email, password))}
+        user = register(self.repo, email, password)
+        request_verification(self.repo, self.mailer, self.app_url, user)
+        # Signed in straight away, so the link in the email works in this browser.
+        set_session_cookie(response, start_session(self.repo, user.id), self.production)
+        return {"user": asdict(user)}
 
     def log_in(self, response: Response, body: Any) -> dict:
         email, password = parse_credentials(body)

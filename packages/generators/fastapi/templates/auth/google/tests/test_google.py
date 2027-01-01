@@ -20,6 +20,7 @@ class MemoryRepository:
         self.users: list[User] = []
         self.links: dict[str, str] = {}
         self.sessions: dict[str, str] = {}
+        self.passwords: dict[str, str] = {}
 
     def _by_id(self, user_id):
         return next((user for user in self.users if user.id == user_id), None)
@@ -27,11 +28,21 @@ class MemoryRepository:
     def create_user(self, email):
         if self.find_user_by_email(email):
             return None
-        self.users.append(User(str(len(self.users) + 1), email))
+        self.users.append(User(str(len(self.users) + 1), email, False))
         return self.users[-1]
 
     def find_user_by_email(self, email):
         return next((user for user in self.users if user.email == email), None)
+
+    def mark_email_verified(self, user_id):
+        self.users = [User(u.id, u.email, True) if u.id == user_id else u for u in self.users]
+
+    def claim_account(self, user_id):
+        if self._by_id(user_id).verified:
+            return
+        self.passwords.pop(user_id, None)
+        self.sessions = {token: owner for token, owner in self.sessions.items() if owner != user_id}
+        self.mark_email_verified(user_id)
 
     def find_user_by_oauth(self, provider, subject):
         return self._by_id(self.links.get(f"{provider}:{subject}"))
@@ -66,7 +77,7 @@ def setup():
     app = create_app(
         repo,
         Services(
-            mailer=repo,  # #email-password
+            mailer=repo,  # #email-password|magic-link
         ),
         app_url="http://app.test/home",
         google=GoogleConfig("client", "secret", "http://app.test/auth/google/callback", pretend_google),
@@ -98,12 +109,29 @@ def test_a_new_person_is_signed_in_and_keeps_one_account():
     assert len(repo.users) == 1
 
 
-def test_a_matching_email_does_not_take_over_an_account():
+def test_signing_up_first_with_someones_email_does_not_keep_a_way_in():
     repo, claims, api = setup()
-    repo.create_user("owner@example.test")
+    planted = repo.create_user("owner@example.test")
+    repo.passwords[planted.id] = "attackers-password"
+    repo.create_session("attackers-session", planted.id, None)
+
     back = sign_in(api, claims, "owner@example.test", "g-2")
-    assert back.headers["location"] == "http://app.test/home?error=login_to_link"
-    assert api.get("/auth/me").status_code == 401
+    assert back.headers["location"] == "http://app.test/home"
+    assert planted.id not in repo.passwords
+    assert "attackers-session" not in repo.sessions
+    assert api.get("/auth/me").json()["user"]["verified"] is True
+
+
+def test_a_verified_account_keeps_its_password_when_google_is_added():
+    repo, claims, api = setup()
+    known = repo.create_user("known@example.test")
+    repo.mark_email_verified(known.id)
+    repo.passwords[known.id] = "their-password"
+    repo.create_session("their-session", known.id, None)
+
+    sign_in(api, claims, "known@example.test", "g-4")
+    assert repo.passwords[known.id] == "their-password"
+    assert "their-session" in repo.sessions
 
 
 def test_refuses_forged_returns_and_answers_for_someone_else():

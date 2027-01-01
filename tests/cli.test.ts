@@ -24,10 +24,19 @@ function snapshot(folder: string): Record<string, string> {
   return files;
 }
 
+// Every way of combining the login methods.
+const AUTH_CHOICES = MANIFEST.authMethods.reduce<string[]>((all, method) => [...all, method, ...all.map((some) => `${some},${method}`)], []);
+
 describe("the Python generator", () => {
-  it("makes exactly the same files as the TypeScript one, for every choice", { timeout: 120_000 }, () => {
+  it("makes exactly the same files as the TypeScript one, for every choice", { timeout: 300_000 }, () => {
     const choices = Object.keys(FRAMEWORKS).flatMap((framework) =>
-      DATABASES.flatMap((database) => Object.keys(MANIFEST.auth).map((auth) => ({ framework, database, auth }))),
+      DATABASES.flatMap((database) =>
+        AUTH_CHOICES.filter((auth) => !FRAMEWORKS[framework].comingSoon || !auth.includes("magic-link")).map((auth) => ({
+          framework,
+          database,
+          auth,
+        })),
+      ),
     );
     const cases = choices.map((choice, index) => ({ ...choice, node: join(root, "node", `${index}`, "app"), py: join(root, "py", `${index}`, "app") }));
     for (const item of cases) generate({ ...item, out: item.node });
@@ -54,7 +63,7 @@ describe("the CLI", () => {
   });
 
   it("tells the person how to start what they made", () => {
-    const answers = { name: "shop", framework: "express", database: "postgres", auth: "google" };
+    const answers = { name: "shop", type: "auth", framework: "express", database: "postgres", auth: "google" };
     expect(nextSteps(answers, "node", "yarn")).toEqual([
       "cd shop",
       "cp .env.example .env",

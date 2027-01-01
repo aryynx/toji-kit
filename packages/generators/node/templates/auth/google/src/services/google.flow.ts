@@ -3,10 +3,10 @@
 import type { AppOptions } from "../config/env.ts";
 import type { OAuthUserStore } from "../repositories/oauth.repository.types.ts";
 import type { SessionRepository } from "../repositories/repository.types.ts";
-import { readSessionCookie, sessionCookie } from "../utils/cookie.ts";
+import { sessionCookie } from "../utils/cookie.ts";
 import { authorizationUrl, exchangeCode, newAttempt } from "./google.provider.ts";
 import { signInWithGoogle } from "./google.service.ts";
-import { sessionUser, startSession } from "./session.service.ts";
+import { startSession } from "./session.service.ts";
 
 export type Redirect = { location: string; cookies: string[] };
 
@@ -49,9 +49,6 @@ export async function finishGoogle(
     return back("google_failed");
   }
 
-  const token = readSessionCookie(cookieHeader);
-  const loggedIn = token ? await sessionUser(store, token) : null;
-  const result = await signInWithGoogle(store, identity, loggedIn);
-  if ("error" in result) return back(result.error);
-  return back(undefined, sessionCookie(await startSession(store, result.user.id), options.production));
+  const user = await signInWithGoogle(store, identity);
+  return back(undefined, sessionCookie(await startSession(store, user.id), options.production));
 }

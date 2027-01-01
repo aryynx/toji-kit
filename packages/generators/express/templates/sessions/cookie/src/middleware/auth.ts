@@ -14,3 +14,9 @@ export function requireAuth(sessions: SessionRepository): RequestHandler {
     next();
   };
 }
+
+/** Put this after requireAuth on routes that need a verified email. */
+export const requireVerified: RequestHandler = (_req, res, next) => {
+  if (!res.locals.user.verified) throw new HttpError(403, "Verify your email first.");
+  next();
+};
