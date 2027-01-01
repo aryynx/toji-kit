@@ -176,6 +176,8 @@ export function generate(options: { framework: string; database: string; out: st
             "# Local test mailbox (http://127.0.0.1:8025). For real email use your provider's SMTP address.",
             "SMTP_URL=smtp://127.0.0.1:1025",
             "MAIL_FROM=no-reply@example.test",
+            "# Inside Docker the app uses the test mailbox. For real email there, set this one:",
+            "# DOCKER_SMTP_URL=",
           ]
         : []),
       ...(auth.includes("google")
@@ -222,10 +224,13 @@ export function generate(options: { framework: string; database: string; out: st
       "    environment:",
       `      DATABASE_URL: ${url("db", db.port)}`,
       "      APP_ENV: development",
-      ...(mails ? ["      SMTP_URL: smtp://mail:1025"] : []),
       // Taken from .env, never written into this file.
+      "      APP_URL: ${APP_URL:-http://localhost:3000}",
+      ...(mails
+        ? ["      SMTP_URL: ${DOCKER_SMTP_URL:-smtp://mail:1025}", "      MAIL_FROM: ${MAIL_FROM:-no-reply@example.test}"]
+        : []),
       ...(auth.includes("google")
-        ? ["      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}", "      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}"]
+        ? ["      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}", "      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}", `      PUBLIC_URL: \${PUBLIC_URL:-http://localhost:${port}}`]
         : []),
       "    ports:",
       `      - "127.0.0.1:${port}:${port}"`,
