@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command } from "commander";
 import { MANIFEST } from "../core/generator/generate.ts";
+import { bots } from "./commands/bots.ts";
 import { create } from "./commands/create.ts";
 
 const program = new Command("tojikit")
@@ -15,6 +16,19 @@ const program = new Command("tojikit")
     const { yes, ...given } = options;
     await create({ ...given, ...(name ? { name } : {}) }, Boolean(yes));
   });
+
+program
+  .command("bots")
+  .description("send simulated users through a running app")
+  .requiredOption("--url <address>", "the running app, for example http://localhost:4000")
+  .option("--users <n>", "how many users", Number, 10)
+  .option("--visits <n>", "how often each user comes back and logs in", Number, 2)
+  .option("--concurrency <n>", "how many at once", Number, 5)
+  .option("--think <ms>", "longest pause before a step", Number, 0)
+  .option("--seed <text>", "repeat a run")
+  .option("--report <file>", "where to save the JSON report", "tojikit-report.json")
+  .option("--allow-remote", "test an address that is not this computer")
+  .action(bots);
 
 try {
   await program.parseAsync();
