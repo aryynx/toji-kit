@@ -1,0 +1,41 @@
+# Publishes to npm and PyPI when a GitHub release is published. No tokens are stored: both
+# registries trust this workflow. See RELEASING.md.
+name: release
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@11
+      - run: pnpm install
+      - run: pnpm test
+      - run: npm publish
+        working-directory: packages/cli
+      - run: npm publish
+        working-directory: packages/create-tojikit
+  pypi:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - run: python3 packages/cli-python/build.py
+      - run: uv publish packages/cli-python/dist/*
