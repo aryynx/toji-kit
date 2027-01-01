@@ -1,0 +1,23 @@
+{
+  "port": 5432,
+  "url": "postgres://tojikit:tojikit@HOST:PORT/app",
+  "compose": [
+    "image: postgres:18-alpine",
+    "environment:",
+    "  POSTGRES_USER: tojikit",
+    "  POSTGRES_PASSWORD: tojikit",
+    "  POSTGRES_DB: app",
+    "volumes:",
+    "  - data:/var/lib/postgresql",
+    "healthcheck:",
+    "  test: [\"CMD-SHELL\", \"pg_isready -U tojikit -d app\"]",
+    "  interval: 3s",
+    "  retries: 30"
+  ],
+  "node": {
+    "folder": "pg",
+    "dependencies": { "pg": "8.23.1" },
+    "devDependencies": { "@types/pg": "8.23.1" }
+  },
+  "python": { "folder": "sqlalchemy", "dependencies": ["sqlalchemy==2.1.10", "psycopg[binary]==3.3.11"] }
+}
