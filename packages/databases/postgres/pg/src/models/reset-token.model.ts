@@ -1,3 +1,4 @@
+// #file email-password
 export const RESET_TOKENS_TABLE = `
   CREATE TABLE IF NOT EXISTS reset_tokens (
     token_hash text PRIMARY KEY,

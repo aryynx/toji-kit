@@ -1,3 +1,4 @@
+# #file email-password
 from sqlalchemy import Column, DateTime, ForeignKey, Table, Text, Uuid
 
 from app.models.base import metadata

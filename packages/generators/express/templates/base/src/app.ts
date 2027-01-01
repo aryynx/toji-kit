@@ -5,11 +5,13 @@ import { requireCsrfHeader } from "./middleware/csrf.ts";
 import { handleError, notFound } from "./middleware/errors.ts";
 import { securityHeaders } from "./middleware/headers.ts";
 import type { Repository } from "./repositories/repository.types.ts";
-import { authRoutes } from "./routes/auth.routes.ts";
-import type { Mailer } from "./services/mail.service.ts";
+import { authRoutes } from "./routes/auth.routes.ts"; // #email-password
+import { googleRoutes } from "./routes/google.routes.ts"; // #google
+import { sessionRoutes } from "./routes/session.routes.ts";
+import type { Services } from "./services/index.ts";
 import { MAX_BODY_BYTES } from "./utils/security-headers.ts";
 
-export function createApp(repo: Repository, mailer: Mailer, options: AppOptions) {
+export function createApp(repo: Repository, services: Services, options: AppOptions) {
   const app = express();
   app.disable("x-powered-by");
   // Behind a load balancer the real client address is in X-Forwarded-For.
@@ -26,7 +28,9 @@ export function createApp(repo: Repository, mailer: Mailer, options: AppOptions)
     res.json({ status: "ok" });
   });
   // Add your own routes here, next to this one.
-  app.use("/auth", authRoutes(repo, mailer, options));
+  app.use("/auth", sessionRoutes(repo, options));
+  app.use("/auth", authRoutes(repo, services.mailer, options)); // #email-password
+  app.use("/auth", googleRoutes(repo, options)); // #google
   app.use(notFound, handleError);
   return app;
 }

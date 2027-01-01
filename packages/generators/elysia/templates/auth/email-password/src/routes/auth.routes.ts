@@ -1,8 +1,8 @@
+// #file email-password
 // Which URL calls what, and the checks in front of it.
 import { Elysia } from "elysia";
 import type { AppOptions } from "../config/env.ts";
 import { authController } from "../controllers/auth.controller.ts";
-import { requireAuth } from "../middleware/auth.ts";
 import { clientIp, rateLimit } from "../middleware/rate-limit.ts";
 import type { Repository } from "../repositories/repository.types.ts";
 import type { Mailer } from "../services/mail.service.ts";
@@ -25,9 +25,5 @@ export function authRoutes(repo: Repository, mailer: Mailer, options: AppOptions
         beforeHandle: [byIp("forgot", LIMITS.forgot), byAccount("forgot-account", LIMITS.forgotAccount)],
       })
       .post("/reset-password", auth.newPassword, { beforeHandle: byIp("reset", LIMITS.reset) })
-      .post("/logout", auth.logOut)
-      // Every route below needs a logged-in user.
-      .resolve(requireAuth(repo))
-      .get("/me", ({ user }) => ({ user }))
   );
 }

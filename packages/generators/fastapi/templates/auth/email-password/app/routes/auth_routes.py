@@ -1,13 +1,13 @@
+# #file email-password
 """Which URL calls what, and the checks in front of it."""
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Request, Response
+from fastapi import APIRouter, Body, Request, Response
 
 from app.controllers.auth_controller import AuthController
-from app.middleware.auth import require_auth
 from app.middleware.rate_limit import RateLimit
-from app.repositories.types import Repository, User
+from app.repositories.types import Repository
 
 Payload = Annotated[Any, Body()]
 
@@ -15,7 +15,6 @@ Payload = Annotated[Any, Body()]
 def auth_routes(repo: Repository, mailer, app_url: str, production: bool) -> APIRouter:
     router = APIRouter()
     auth = AuthController(repo, mailer, app_url, production)
-    current_user = require_auth(repo)
 
     def limit(name: str, maximum: int) -> RateLimit:
         return RateLimit(repo, name, maximum, 60)
@@ -56,13 +55,5 @@ def auth_routes(repo: Repository, mailer, app_url: str, production: bool) -> API
     def new_password(request: Request, body: Payload = None):
         reset_by_ip.check(ip(request))
         return auth.new_password(body)
-
-    @router.post("/logout", status_code=204)
-    def log_out(request: Request):
-        return auth.log_out(request)
-
-    @router.get("/me")
-    def me(user: Annotated[User, Depends(current_user)]):
-        return auth.me(user)
 
     return router

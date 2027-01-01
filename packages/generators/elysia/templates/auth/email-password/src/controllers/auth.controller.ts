@@ -1,11 +1,12 @@
+// #file email-password
 // Reads the request, calls a service, builds the reply.
 import type { AppOptions } from "../config/env.ts";
 import type { Repository } from "../repositories/repository.types.ts";
 import { authenticate, register } from "../services/auth.service.ts";
 import type { Mailer } from "../services/mail.service.ts";
 import { requestReset, resetPassword } from "../services/password-reset.service.ts";
-import { endSession, startSession } from "../services/session.service.ts";
-import { clearedSessionCookie, readSessionCookie, sessionCookie } from "../utils/cookie.ts";
+import { startSession } from "../services/session.service.ts";
+import { sessionCookie } from "../utils/cookie.ts";
 import { parseCredentials, parseEmail, parseReset } from "../validators/auth.validator.ts";
 
 // The same answer either way, so nobody can find out who has an account.
@@ -42,12 +43,5 @@ export function authController(repo: Repository, mailer: Mailer, options: AppOpt
     return noContent();
   }
 
-  async function logOut({ request, set }: Incoming) {
-    const token = readSessionCookie(request.headers.get("cookie"));
-    if (token) await endSession(repo, token);
-    set.headers["set-cookie"] = clearedSessionCookie(options.production);
-    return noContent();
-  }
-
-  return { signUp, logIn, forgotPassword, newPassword, logOut };
+  return { signUp, logIn, forgotPassword, newPassword };
 }

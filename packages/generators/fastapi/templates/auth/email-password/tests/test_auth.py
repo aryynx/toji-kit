@@ -1,3 +1,4 @@
+# #file email-password
 """Runs the real app with an in-memory repository, so no database is needed."""
 
 import re
@@ -7,6 +8,8 @@ from datetime import UTC, datetime, timedelta
 from fastapi.testclient import TestClient
 
 from app.repositories.types import StoredUser, User
+from app.services.container import Services
+from app.services.google_provider import GoogleConfig  # #google
 from app.main import create_app
 
 
@@ -24,7 +27,7 @@ class MemoryRepository:
     def delete_user_sessions(self, user_id):
         self.sessions = {token: owner for token, owner in self.sessions.items() if owner != user_id}
 
-    def update_password(self, user_id, password_hash):
+    def set_password(self, user_id, password_hash):
         for email, user in self.users.items():
             if user.id == user_id:
                 self.users[email] = StoredUser(user.id, email, password_hash)
@@ -42,13 +45,19 @@ class MemoryRepository:
     def init(self):
         pass
 
-    def create_user(self, email, password_hash):
+    def create_user(self, email):
+        return self.create_user_with_password(email, "")
+
+    def create_user_with_password(self, email, password_hash):
         if email in self.users:
             return None
         self.users[email] = StoredUser(str(len(self.users) + 1), email, password_hash)
         return User(self.users[email].id, email)
 
     def find_user_by_email(self, email):
+        return self.users.get(email)
+
+    def find_credentials(self, email):
         return self.users.get(email)
 
     def create_session(self, token_hash, user_id, expires_at):
@@ -68,7 +77,12 @@ ACCOUNT = {"email": "someone@example.test", "password": "correct-horse"}
 
 def client(repo=None):
     repo = repo or MemoryRepository()
-    return TestClient(create_app(repo, repo), headers=CSRF)
+    app = create_app(
+        repo,
+        Services(mailer=repo),
+        google=GoogleConfig("id", "secret", "http://app.test/auth/google/callback"),  # #google
+    )
+    return TestClient(app, headers=CSRF)
 
 
 def test_sign_up_log_in_read_and_log_out():

@@ -2,19 +2,19 @@
 
 <img src="landing/public/tojikit-logo.svg" alt="tojikit samurai logo" width="96">
 
-tojikit generates a backend you own. The result is ordinary Express, Fastify, Elysia or FastAPI code with
-no tojikit package or runtime inside it.
+tojikit generates a backend you own. The result is ordinary Express or FastAPI code with no tojikit
+package or runtime inside it.
 
-**Status:** early. Email and password accounts work today. Google sign-in,
-the CLI prompts and the load-testing tools are not built yet.
+**Status:** early. Email and password accounts and Google sign-in work today. The CLI prompts and the
+load-testing tools are not built yet.
 
 ## What you get
 
 | | |
 |---|---|
-| Frameworks | Express, Fastify, Elysia (TypeScript, on Node.js), FastAPI (Python) |
+| Frameworks | Express (TypeScript, on Node.js), FastAPI (Python). Fastify and Elysia are coming soon, with more to follow |
 | Databases | PostgreSQL, MongoDB |
-| Accounts | Sign up, log in, log out, "who am I", forgot and reset password |
+| Login | Email and password (sign up, log in, forgot and reset password), Google, or both. Log out and "who am I" with either |
 | Security | Argon2id password hashes, HttpOnly cookie sessions, CSRF header, rate limits, security headers, request size limit |
 | Included | Tests, Dockerfile, Docker Compose with database and test mailbox, `.env.example` |
 
@@ -33,7 +33,10 @@ pnpm install
 pnpm generate --framework express --database postgres
 ```
 
-`--framework` is `express`, `fastify`, `elysia` or `fastapi`. `--database` is `postgres` or `mongodb`.
+`--framework` is `express` or `fastapi`. `--database` is `postgres` or `mongodb`.
+`--auth` is `email-password` (the default), `google` or `email-password,google`. Only the code and
+packages for the methods you choose are added. With both, they share one user table and one session,
+so there is nothing to connect yourself.
 The app is created in `.generated/<framework>-<database>/`, or in the folder given with `--out`.
 An existing folder is never overwritten.
 
@@ -48,6 +51,20 @@ npm install && npm start            # FastAPI: uv sync && uv run python -m app
 
 To use Neon, MongoDB Atlas or your own server, change `DATABASE_URL` in `.env`.
 Reset emails appear in the test mailbox at http://127.0.0.1:8025.
+
+## Google sign-in
+
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), create an OAuth
+   client ID of type "Web application".
+2. Add the redirect URI shown in your app's `.env.example`, for example
+   `http://localhost:4000/auth/google/callback`.
+3. Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`.
+
+Send people to `GET /auth/google`. They come back to `APP_URL` with a session cookie. Once deployed,
+set `PUBLIC_URL` to the app's own address.
+
+A Google login does not take over an existing password account just because the email matches: the
+person logs in with the password first, then continues with Google to link them.
 
 ## Layout of a generated app
 
@@ -75,8 +92,12 @@ pnpm install
 pnpm dev            # http://localhost:3001/create
 ```
 
-It expects these ports (PostgreSQL, then MongoDB): Express 4000 and 4001, Fastify 4100 and 4101,
-Elysia 4200 and 4201, FastAPI 8000 and 8001.
+To start the apps it talks to, generate them into `.generated/`, put `POSTGRES_URL`, `MONGODB_URL`
+and, for Google, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `landing/.env.local`, then run
+`node scripts/apps.mjs`. Reset emails need `node scripts/mailbox.mjs`.
+
+Ports (PostgreSQL, then MongoDB): Express 4000 and 4001, FastAPI 8000 and 8001. For Google, register
+`http://localhost:<port>/auth/google/callback` for each.
 
 ## Contributing
 
