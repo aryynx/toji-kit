@@ -16,6 +16,9 @@ from app.services.google_provider import GoogleConfig
 
 
 class MemoryRepository:
+    def is_admin(self, user_id):
+        return False
+
     def __init__(self):
         self.users: list[User] = []
         self.links: dict[str, str] = {}

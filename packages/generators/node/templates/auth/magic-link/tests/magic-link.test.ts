@@ -20,6 +20,9 @@ const add = async (email: string) => {
 };
 
 const repo: Repository = {
+  isAdmin: async () => false,
+  grantAdmin: async () => {},
+  revokeAdmin: async () => {},
   init: async () => {},
   close: async () => {},
   createUser: add,
@@ -83,7 +86,7 @@ test("the link logs you in once, and makes the account only then", async () => {
   assert.equal(first.status, 200);
   const cookie = first.headers.getSetCookie()[0].split(";")[0];
   const me = (await (await fetch(`${url}/auth/me`, { headers: { cookie } })).json()) as { user: User };
-  assert.deepEqual(me.user, { id: "1", email: "new@example.test", verified: true });
+  assert.deepEqual(me.user, { id: "1", email: "new@example.test", verified: true, role: "user" });
   assert.equal((await post("/auth/magic-link/verify", { token })).status, 400);
 });
 

@@ -21,6 +21,9 @@ const add = (email: string, passwordHash: string) => {
 const publicUser = ({ id, email, verified }: StoredUser) => ({ id, email, verified });
 
 const repo: Repository = {
+  isAdmin: async () => false,
+  grantAdmin: async () => {},
+  revokeAdmin: async () => {},
   init: async () => {},
   close: async () => {},
   createUser: async (email) => add(email, ""),

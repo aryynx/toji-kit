@@ -19,6 +19,9 @@ const add = async (email: string) => {
 };
 
 const repo: Repository = {
+  isAdmin: async () => false,
+  grantAdmin: async () => {},
+  revokeAdmin: async () => {},
   init: async () => {},
   close: async () => {},
   createUser: add,

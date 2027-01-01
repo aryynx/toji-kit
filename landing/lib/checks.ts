@@ -199,7 +199,23 @@ async function magic(target: Target) {
   return results;
 }
 
-export const suites = { middleware, sessions, limits, verification, reset, magic };
+async function roles(target: Target) {
+  const { results, check } = checker(target);
+  const account = newAccount("role");
+  await check("Nobody gets into /admin without logging in", "admin", 401);
+  await check("Signing up cannot ask to be admin", "register", 400, { body: { ...account, role: "admin" } });
+  const { token } = await check("A new account is ready", "register", 201, { body: account });
+  await check("It is an ordinary user", "me", 200, { token }, (reply) =>
+    (reply.exchange.response.body as { user?: { role?: string } } | null)?.user?.role === "user"
+      ? undefined
+      : "The role should be user.",
+  );
+  await check("An ordinary user is refused by /admin", "admin", 403, { token });
+  await check("A made-up login is refused by /admin", "admin", 401, { token: "a".repeat(43) });
+  return results;
+}
+
+export const suites = { middleware, sessions, limits, verification, reset, magic, roles };
 export type Suite = keyof typeof suites | "all";
 
 export function isSuite(value: string): value is Suite {

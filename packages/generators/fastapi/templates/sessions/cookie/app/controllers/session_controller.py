@@ -21,4 +21,5 @@ class SessionController:
         return response
 
     def me(self, user: User) -> dict:
-        return {"user": asdict(user)}
+        role = "admin" if self.repo.is_admin(user.id) else "user"
+        return {"user": {**asdict(user), "role": role}}
