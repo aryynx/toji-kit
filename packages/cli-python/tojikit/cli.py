@@ -5,6 +5,7 @@ import re
 import sys
 from pathlib import Path
 
+from tojikit.add_resource import add_resource
 from tojikit.bots import main as run_bots_command
 from tojikit.generate import MANIFEST, generate
 
@@ -65,10 +66,26 @@ def _next_steps(answers: dict[str, str], folder: str, language: str) -> list[str
     return [f"cd {folder}", "cp .env.example .env", f"docker compose up -d db{mail}", *run]
 
 
+def _add(argv: list[str]) -> None:
+    parser = argparse.ArgumentParser(prog="tojikit add resource",
+                                     description="Routes, database code and tests for one kind of record.")
+    parser.add_argument("name", help="for example: note")
+    parser.add_argument("fields", nargs="+", help="name:type, where type is string, text, number or boolean")
+    args = parser.parse_args(argv)
+    try:
+        files = add_resource(Path.cwd(), args.name, args.fields)
+    except ValueError as error:
+        sys.exit(str(error))
+    listed = "\n".join(f"  {file}" for file in files)
+    print(f"\nAdded {args.name}:\n{listed}\n\nRestart the app to use it. Each user sees only their own.\n")
+
+
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["bots"]:
         return run_bots_command(argv[1:])
+    if argv[:2] == ["add", "resource"]:
+        return _add(argv[2:])
     parser = argparse.ArgumentParser(prog="tojikit", description="Create a backend you own, with login built in.",
                                      epilog="Send simulated users through a running app: tojikit bots --help")
     parser.add_argument("name", nargs="?", help="folder to create")

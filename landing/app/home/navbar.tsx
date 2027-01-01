@@ -7,7 +7,7 @@ import styles from "./home.module.css";
 
 const REPO = "https://github.com/aryynx/toji-kit";
 const LINKS = [
-  ["Docs", `${REPO}#readme`],
+  ["Docs", "/docs"],
   ["GitHub", REPO],
 ];
 
@@ -28,9 +28,9 @@ export default function Navbar({ dark, onToggle }: { dark: boolean; onToggle: ()
       <nav className={styles.links} onPointerLeave={hide} onBlur={hide}>
         <span className={styles.spot} style={spotStyle} aria-hidden="true" />
         {LINKS.map(([label, href]) => (
-          <a key={label} href={href} onPointerEnter={point} onFocus={point}>
+          <Link key={label} href={href} onPointerEnter={point} onFocus={point}>
             {label}
-          </a>
+          </Link>
         ))}
       </nav>
       <button type="button" className={styles.theme} onClick={onToggle} aria-label={dark ? "Use light theme" : "Use dark theme"}>

@@ -100,6 +100,18 @@ uv run python -m app.make_admin you@example.com  # FastAPI
 Add `--remove` to take the role away. Routes under `/admin` need a logged-in admin, checked against
 the database on every request. Becoming an admin ends the account's existing logins.
 
+## Add your own data (Express and FastAPI)
+
+Inside a generated app:
+
+```sh
+npx tojikit add resource note title:string body:text done:boolean    # or: uvx tojikit add resource ...
+```
+
+Restart the app, and you have `GET` and `POST /notes`, and `GET`, `PATCH` and `DELETE /notes/:id`, with the database code, validation and tests. A field type is `string`, `text`, `number` or `boolean`.
+
+Every route needs a logged-in user, who sees and changes only their own records. A list returns the newest 100. Change the rules in the resource's service file.
+
 ## Google sign-in
 
 1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), create an OAuth

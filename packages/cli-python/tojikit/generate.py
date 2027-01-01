@@ -136,6 +136,8 @@ def generate(framework: str, database: str, out: str | Path, auth: str = "email-
             "# Local test mailbox (http://127.0.0.1:8025). For real email use your provider's SMTP address.",
             "SMTP_URL=smtp://127.0.0.1:1025",
             "MAIL_FROM=no-reply@example.test",
+            "# Inside Docker the app uses the test mailbox. For real email there, set this one:",
+            "# DOCKER_SMTP_URL=",
         ]
     if google:
         env += [
@@ -180,14 +182,19 @@ def generate(framework: str, database: str, out: str | Path, auth: str = "email-
         "    environment:",
         f"      DATABASE_URL: {url('db', db['port'])}",
         "      APP_ENV: development",
+        # Taken from .env, never written into this file.
+        "      APP_URL: ${APP_URL:-http://localhost:3000}",
     ]
     if mails:
-        compose.append("      SMTP_URL: smtp://mail:1025")
-    # Taken from .env, never written into this file.
+        compose += [
+            "      SMTP_URL: ${DOCKER_SMTP_URL:-smtp://mail:1025}",
+            "      MAIL_FROM: ${MAIL_FROM:-no-reply@example.test}",
+        ]
     if google:
         compose += [
             "      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}",
             "      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}",
+            f"      PUBLIC_URL: ${{PUBLIC_URL:-http://localhost:{port}}}",
         ]
     compose += [
         "    ports:",
