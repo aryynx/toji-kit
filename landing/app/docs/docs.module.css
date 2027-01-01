@@ -1,0 +1,65 @@
+.page {
+  --ink: #1d1d1f;
+  --paper: #fbfbfa;
+  /* Everything quieter than ink is mixed from it: 62% for words, 38% for decoration. */
+  --ink-62: color-mix(in srgb, var(--ink) 62%, var(--paper));
+  --ink-38: color-mix(in srgb, var(--ink) 38%, var(--paper));
+  --line: color-mix(in srgb, var(--ink) 14%, transparent);
+  --wash: color-mix(in srgb, var(--ink) 5%, var(--paper));
+  flex: 1;
+  min-height: 100svh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+.page[data-theme="dark"] { --ink: #f5f5f7; --paper: #0b0b0d; }
+.page button { cursor: pointer; font: inherit; color: inherit; border: 0; background: none; }
+.page :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem max(1.25rem, (100% - 68rem) / 2); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 85%, transparent); backdrop-filter: blur(14px); }
+.brand { display: flex; align-items: center; gap: 0.5rem; margin-right: auto; font-weight: 700; letter-spacing: -0.02em; }
+.mark { width: 1.9rem; }
+.github { font-size: 0.9rem; }
+.page .theme { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 999px; }
+.theme svg { width: 1.1rem; }
+
+.columns { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 3rem; width: min(68rem, 100% - 2.5rem); margin: 0 auto; }
+.side { position: sticky; top: 3.6rem; align-self: start; display: flex; flex-direction: column; gap: 0.15rem; padding: 2rem 0; }
+.side a { padding: 0.4rem 0.7rem; border-radius: 0.6rem; color: var(--ink-62); font-size: 0.9rem; }
+.side a:hover { color: var(--ink); }
+.side a[aria-current="page"] { background: var(--line); color: var(--ink); font-weight: 600; }
+
+.content { padding: 2.25rem 0 4rem; max-width: 46rem; line-height: 1.65; }
+.content h1 { margin: 0 0 0.75rem; font-size: 2.25rem; line-height: 1.1; letter-spacing: -0.035em; font-weight: 750; text-wrap: balance; }
+.content h2 { margin: 2.5rem 0 0.75rem; font-size: 1.3rem; letter-spacing: -0.02em; font-weight: 700; }
+.content h3 { margin: 1.75rem 0 0.5rem; font-size: 1rem; font-weight: 700; }
+.content p, .content ul, .content ol { margin: 0.75rem 0; }
+.content ul { padding-left: 1.2rem; list-style: disc; }
+.content ol { padding-left: 1.2rem; list-style: decimal; }
+.content li::marker { color: var(--ink-38); }
+.content p a, .content li a { text-decoration: underline; text-decoration-color: var(--ink-38); text-underline-offset: 3px; }
+.content :not(pre) > code { padding: 0.1em 0.35em; border-radius: 0.35rem; background: var(--line); font: 0.86em var(--font-geist-mono), ui-monospace, monospace; overflow-wrap: anywhere; }
+.page .lead { color: var(--ink-62); font-size: 1.1rem; }
+.page .note { margin: 1.25rem 0; padding: 0.75rem 1rem; border-left: 3px solid var(--ink-38); background: var(--wash); border-radius: 0 0.6rem 0.6rem 0; }
+
+.code { margin: 1rem 0; border: 1px solid var(--line); border-radius: 0.8rem; background: var(--wash); overflow: hidden; }
+.code figcaption { display: flex; justify-content: space-between; align-items: center; padding: 0.3rem 0.4rem 0.3rem 0.9rem; border-bottom: 1px solid var(--line); color: var(--ink-62); font-size: 0.75rem; }
+.page .code button { padding: 0.15rem 0.55rem; border-radius: 0.4rem; }
+.page .code button:hover { background: var(--line); }
+.code pre { margin: 0; padding: 0.8rem 0.9rem; overflow-x: auto; font: 0.84rem/1.6 var(--font-geist-mono), ui-monospace, monospace; }
+
+.table { margin: 1rem 0; overflow-x: auto; }
+.table table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.table th, .table td { padding: 0.5rem 0.75rem 0.5rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.table th { color: var(--ink-62); font-weight: 600; }
+
+.pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 0.9rem; }
+.next { margin-left: auto; }
+
+@media (max-width: 48rem) {
+  .columns { display: block; }
+  .side { position: static; flex-direction: row; overflow-x: auto; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+  .side a { flex: none; }
+  .content { padding-top: 1.5rem; }
+  .content h1 { font-size: 1.8rem; }
+}

@@ -95,7 +95,6 @@
 }
 @keyframes fade { from { opacity: 0; } }
 
-@media (max-width: 32rem) { .links { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   .bar, .hero > * { animation-name: fade; }
   .slash { display: none; }
