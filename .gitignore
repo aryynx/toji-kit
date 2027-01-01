@@ -13,3 +13,5 @@ __pycache__/
 
 # The landing app is installed with pnpm
 landing/package-lock.json
+.generated/
+.claude/

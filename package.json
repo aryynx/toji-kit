@@ -3,8 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "generate": "node packages/core/generator/generate.ts",
+    "test": "vitest run"
+  },
   "engines": {
-    "node": ">=22"
+    "node": ">=24.7"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
