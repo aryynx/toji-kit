@@ -37,6 +37,8 @@ async function postgres(url: string): Promise<Table[]> {
   try {
     const queries = {
       users: "SELECT * FROM users ORDER BY created_at DESC",
+      password_credentials: "SELECT * FROM password_credentials ORDER BY user_id DESC",
+      oauth_accounts: "SELECT * FROM oauth_accounts ORDER BY user_id DESC",
       sessions: "SELECT * FROM sessions ORDER BY expires_at DESC",
       reset_tokens: "SELECT * FROM reset_tokens ORDER BY expires_at DESC",
       rate_limits: "SELECT * FROM rate_limits ORDER BY reset_at DESC",
@@ -57,7 +59,7 @@ async function mongodb(url: string): Promise<Table[]> {
   try {
     await client.connect();
     const tables: Table[] = [];
-    for (const name of ["users", "sessions", "resetTokens", "rateLimits"]) {
+    for (const name of ["users", "passwordCredentials", "oauthAccounts", "sessions", "resetTokens", "rateLimits"]) {
       const documents = await client.db().collection(name).find().sort({ _id: -1 }).limit(LIMIT).toArray();
       tables.push({ name, rows: documents.map(tidy) });
     }
@@ -68,6 +70,8 @@ async function mongodb(url: string): Promise<Table[]> {
 }
 
 export function readDatabase(target: Target): Promise<Table[]> {
-  const url = databases[target];
+  // A real database in .env.local (Neon, Atlas) replaces the local one.
+  const real = target.endsWith("postgres") ? process.env.POSTGRES_URL : process.env.MONGODB_URL;
+  const url = real || databases[target];
   return url.startsWith("postgres") ? postgres(url) : mongodb(url);
 }
