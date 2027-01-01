@@ -66,6 +66,16 @@ class OAuthRepository(Protocol):
 # #endif
 
 
+class RoleRepository(Protocol):
+    """Who is an admin is kept apart from the accounts, so no account data can ever grant it."""
+
+    def is_admin(self, user_id: str) -> bool: ...
+
+    def grant_admin(self, user_id: str) -> None: ...
+
+    def revoke_admin(self, user_id: str) -> None: ...
+
+
 class SessionRepository(Protocol):
     def create_session(self, token_hash: str, user_id: str, expires_at: datetime) -> None: ...
 
@@ -88,6 +98,7 @@ class Repository(
     EmailTokenRepository,  # #email-password|magic-link
     OAuthRepository,  # #google
     SessionRepository,
+    RoleRepository,
     RateLimitRepository,
     Protocol,
 ):

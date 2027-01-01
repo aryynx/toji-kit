@@ -1,5 +1,6 @@
 // Puts the PostgreSQL repositories together behind one connection pool.
 import pg from "pg";
+import { ADMINS_TABLE } from "../models/admin.model.ts";
 import { RATE_LIMITS_TABLE } from "../models/rate-limit.model.ts";
 import { OAUTH_ACCOUNTS_TABLE } from "../models/oauth-account.model.ts"; // #google
 import { PASSWORDS_TABLE } from "../models/password.model.ts"; // #email-password
@@ -12,6 +13,7 @@ import { passwordRepository } from "./password.repository.ts"; // #email-passwor
 import { query } from "./query.ts";
 import { rateLimitRepository } from "./rate-limit.repository.ts";
 import type { Repository } from "./repository.types.ts";
+import { roleRepository } from "./role.repository.ts";
 import { sessionRepository } from "./session.repository.ts";
 import { userRepository } from "./user.repository.ts";
 
@@ -21,6 +23,7 @@ const SCHEMA = [
   "SELECT pg_advisory_xact_lock(727274);",
   USERS_TABLE,
   SESSIONS_TABLE,
+  ADMINS_TABLE,
   PASSWORDS_TABLE, // #email-password
   EMAIL_TOKENS_TABLE, // #email-password|magic-link
   OAUTH_ACCOUNTS_TABLE, // #google
@@ -38,6 +41,7 @@ export function createRepository(url: string): Repository {
     close: () => pool.end(),
     ...userRepository(db),
     ...sessionRepository(db),
+    ...roleRepository(db),
     ...passwordRepository(db), // #email-password
     ...emailTokenRepository(db), // #email-password|magic-link
     ...oauthRepository(db), // #google

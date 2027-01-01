@@ -1,15 +1,18 @@
 """Log out and "who am I", whichever way the user logged in."""
 
-from typing import Annotated
+from typing import Annotated, Protocol
 
 from fastapi import APIRouter, Depends, Request
 
 from app.controllers.session_controller import SessionController
 from app.middleware.auth import require_auth
-from app.repositories.types import SessionRepository, User
+from app.repositories.types import RoleRepository, SessionRepository, User
 
 
-def session_routes(repo: SessionRepository, production: bool) -> APIRouter:
+class SessionStore(SessionRepository, RoleRepository, Protocol): ...
+
+
+def session_routes(repo: SessionStore, production: bool) -> APIRouter:
     router = APIRouter()
     session = SessionController(repo, production)
     current_user = require_auth(repo)

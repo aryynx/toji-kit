@@ -10,6 +10,7 @@ from app.repositories.email_token_repository import MongoEmailTokenRepository  #
 from app.repositories.oauth_repository import MongoOAuthRepository  # #google
 from app.repositories.password_repository import MongoPasswordRepository  # #email-password
 from app.repositories.rate_limit_repository import MongoRateLimitRepository
+from app.repositories.role_repository import MongoRoleRepository
 from app.repositories.session_repository import MongoSessionRepository
 from app.repositories.user_repository import MongoUserRepository
 
@@ -19,6 +20,7 @@ class MongoRepository(
     MongoPasswordRepository,  # #email-password
     MongoEmailTokenRepository,  # #email-password|magic-link
     MongoOAuthRepository,  # #google
+    MongoRoleRepository,
     MongoSessionRepository,
     MongoRateLimitRepository,
 ):
@@ -27,6 +29,7 @@ class MongoRepository(
         database = client.get_default_database("app")
         self.users = database.users
         self.sessions = database.sessions
+        self.admins = database.admins
         self.email_tokens = database.emailTokens  # #email-password|magic-link
         self.passwords = database.passwordCredentials  # #email-password
         self.oauth_accounts = database.oauthAccounts  # #google

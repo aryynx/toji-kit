@@ -8,6 +8,7 @@ from app.repositories.email_token_repository import PostgresEmailTokenRepository
 from app.repositories.oauth_repository import PostgresOAuthRepository  # #google
 from app.repositories.password_repository import PostgresPasswordRepository  # #email-password
 from app.repositories.rate_limit_repository import PostgresRateLimitRepository
+from app.repositories.role_repository import PostgresRoleRepository
 from app.repositories.session_repository import PostgresSessionRepository
 from app.repositories.user_repository import PostgresUserRepository
 
@@ -17,6 +18,7 @@ class PostgresRepository(
     PostgresPasswordRepository,  # #email-password
     PostgresEmailTokenRepository,  # #email-password|magic-link
     PostgresOAuthRepository,  # #google
+    PostgresRoleRepository,
     PostgresSessionRepository,
     PostgresRateLimitRepository,
 ):

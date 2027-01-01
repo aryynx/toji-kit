@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 from starlette.exceptions import HTTPException
 
-from app.repositories.types import SessionRepository, User
+from app.repositories.types import RoleRepository, SessionRepository, User
 from app.services.session_service import session_user
 from app.utils.cookies import read_session_cookie
 
@@ -31,3 +31,14 @@ def require_verified(current_user):
         return user
 
     return verified_user
+
+
+def require_admin(roles: RoleRepository, current_user):
+    """The database is asked every time, so removing an admin works at once."""
+
+    def admin(user: Annotated[User, Depends(current_user)]) -> User:
+        if not user.verified or not roles.is_admin(user.id):
+            raise HTTPException(403, "You are not allowed to do that.")
+        return user
+
+    return admin

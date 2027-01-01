@@ -25,6 +25,7 @@ const suites: { id: Suite; name: string }[] = [
   { id: "reset", name: "Password reset" },
   { id: "verification", name: "Email verification" },
   { id: "magic", name: "Magic link" },
+  { id: "roles", name: "Admin role" },
 ];
 
 const headers: HeadersInit = { "content-type": "application/json", "x-tojikit": "1" };
@@ -32,9 +33,10 @@ const headers: HeadersInit = { "content-type": "application/json", "x-tojikit": 
 function sentence(action: Action, exchange: Exchange): string {
   const { status, body } = exchange.response;
   if (status === 0) return String(body);
-  const data = body as { user?: { email?: string; verified?: boolean }; error?: { message?: string } } | null;
+  const data = body as { user?: { email?: string; verified?: boolean; role?: string }; error?: { message?: string } } | null;
   if (action === "verify" && status === 401) return "This browser is not logged in to that account. Log in below, then press Verify my email again.";
   if (data?.error?.message) return data.error.message;
+  if (action === "admin" && status < 300) return "You are an admin, so the admin route let you in.";
   if (status >= 400) return `That did not work (status ${status}).`;
   if (action === "forgot") return "If that email has an account, a reset link is on its way. Open it from your inbox.";
   if (action === "reset") return "Password changed. Log in with the new one.";
@@ -46,7 +48,8 @@ function sentence(action: Action, exchange: Exchange): string {
   if (action === "login") return "You are logged in.";
   if (action === "logout") return "You are logged out.";
   if (!data?.user?.email) return "You are logged in.";
-  return `You are ${data.user.email}, ${data.user.verified ? "verified" : "not verified yet"}.`;
+  const state = data.user.verified ? "verified" : "not verified yet";
+  return `You are ${data.user.email}, ${state}. Role: ${data.user.role ?? "user"}.`;
 }
 
 function Code({ exchange }: { exchange: Exchange }) {
@@ -150,7 +153,7 @@ export default function Playground({ returned }: { returned: Returned }) {
   async function act(action: Action) {
     const token = arrived?.code ?? "";
     setBusy(action);
-    const post = action !== "me" && action !== "health";
+    const post = action !== "me" && action !== "health" && action !== "admin";
     try {
       const response = await fetch(`/api/try/${target}/${action}`, {
         method: post ? "POST" : "GET",
@@ -343,6 +346,7 @@ export default function Playground({ returned }: { returned: Returned }) {
                 <p>Your account</p>
                 <div className={styles.actions}>
                   {button("Who am I?", "me")}
+                  {button("Open admin page", "admin")}
                   {button("Resend verification email", "sendVerification")}
                   {button("Log out", "logout")}
                 </div>

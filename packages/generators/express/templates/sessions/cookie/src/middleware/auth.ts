@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import type { SessionRepository } from "../repositories/repository.types.ts";
+import type { RoleRepository, SessionRepository } from "../repositories/repository.types.ts";
 import { sessionUser } from "../services/session.service.ts";
 import { readSessionCookie } from "../utils/cookie.ts";
 import { HttpError } from "../utils/http-error.ts";
@@ -20,3 +20,12 @@ export const requireVerified: RequestHandler = (_req, res, next) => {
   if (!res.locals.user.verified) throw new HttpError(403, "Verify your email first.");
   next();
 };
+
+/** Put this after requireAuth. The database is asked every time, so removing an admin works at once. */
+export function requireAdmin(roles: RoleRepository): RequestHandler {
+  return async (_req, res, next) => {
+    const { user } = res.locals;
+    if (!user.verified || !(await roles.isAdmin(user.id))) throw new HttpError(403, "You are not allowed to do that.");
+    next();
+  };
+}

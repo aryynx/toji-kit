@@ -20,6 +20,7 @@ export const actions = {
   reset: { method: "POST", path: "/auth/reset-password" },
   logout: { method: "POST", path: "/auth/logout" },
   me: { method: "GET", path: "/auth/me" },
+  admin: { method: "GET", path: "/admin/check" },
   sendVerification: { method: "POST", path: "/auth/send-verification" },
   verify: { method: "POST", path: "/auth/verify-email" },
   magicSend: { method: "POST", path: "/auth/magic-link" },

@@ -13,6 +13,9 @@ from app.services.container import Services
 
 
 class MemoryRepository:
+    def is_admin(self, user_id):
+        return False
+
     def __init__(self):
         self.users: list[User] = []
         self.sessions: dict[str, str] = {}
@@ -83,7 +86,7 @@ def test_the_link_logs_you_in_once_and_makes_the_account_only_then():
     token = link_for(repo, api, "New@Example.test")
     assert repo.users == []
     assert api.post("/auth/magic-link/verify", json={"token": token}).status_code == 200
-    assert api.get("/auth/me").json()["user"] == {"id": "1", "email": "new@example.test", "verified": True}
+    assert api.get("/auth/me").json()["user"] == {"id": "1", "email": "new@example.test", "verified": True, "role": "user"}
     assert api.post("/auth/magic-link/verify", json={"token": token}).status_code == 400
 
 

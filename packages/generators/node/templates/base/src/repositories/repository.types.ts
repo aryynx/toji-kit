@@ -43,6 +43,13 @@ export interface OAuthRepository {
 }
 // #endif
 
+/** Who is an admin is kept apart from the accounts, so no account data can ever grant it. */
+export interface RoleRepository {
+  isAdmin(userId: string): Promise<boolean>;
+  grantAdmin(userId: string): Promise<void>;
+  revokeAdmin(userId: string): Promise<void>;
+}
+
 export interface SessionRepository {
   createSession(tokenHash: string, userId: string, expiresAt: Date): Promise<void>;
   /** Returns null for unknown or expired sessions. */
@@ -63,6 +70,7 @@ export interface Repository
     EmailTokenRepository, // #email-password|magic-link
     OAuthRepository, // #google
     SessionRepository,
+    RoleRepository,
     RateLimitRepository {
   /** Creates tables or indexes. Safe to run on every start. */
   init(): Promise<void>;

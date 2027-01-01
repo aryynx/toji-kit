@@ -14,6 +14,9 @@ from app.main import create_app
 
 
 class MemoryRepository:
+    def is_admin(self, user_id):
+        return False
+
     def __init__(self):
         self.users: dict[str, StoredUser] = {}
         self.sessions: dict[str, str] = {}

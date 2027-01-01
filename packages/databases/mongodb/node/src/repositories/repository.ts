@@ -9,6 +9,7 @@ import { oauthRepository } from "./oauth.repository.ts"; // #google
 import { passwordRepository } from "./password.repository.ts"; // #email-password
 import { rateLimitRepository } from "./rate-limit.repository.ts";
 import type { Repository } from "./repository.types.ts";
+import { roleRepository } from "./role.repository.ts";
 import { sessionRepository } from "./session.repository.ts";
 import { userRepository } from "./user.repository.ts";
 
@@ -28,6 +29,7 @@ export function createRepository(url: string): Repository {
     close: () => client.close(),
     ...userRepository(db),
     ...sessionRepository(db),
+    ...roleRepository(db),
     ...passwordRepository(db), // #email-password
     ...emailTokenRepository(db), // #email-password|magic-link
     ...oauthRepository(db), // #google

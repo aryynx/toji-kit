@@ -87,6 +87,19 @@ for 15 minutes. Your page sends the token to `POST /auth/magic-link/verify`, whi
 and makes the account if there was none. It is a POST on purpose: mail scanners open links, and would
 use the token up. As with Google, an account that was never verified loses its password and logins.
 
+## Admin role (Express and FastAPI)
+
+Everyone signs up as `user`. Admins are kept in their own table, which only this command writes; no
+web route can grant the role. The account's email must be verified first.
+
+```sh
+npm run make-admin -- you@example.com            # Express
+uv run python -m app.make_admin you@example.com  # FastAPI
+```
+
+Add `--remove` to take the role away. Routes under `/admin` need a logged-in admin, checked against
+the database on every request. Becoming an admin ends the account's existing logins.
+
 ## Google sign-in
 
 1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), create an OAuth
