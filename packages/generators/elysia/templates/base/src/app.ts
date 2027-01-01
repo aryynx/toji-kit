@@ -7,10 +7,12 @@ import { handleError } from "./middleware/errors.ts";
 import { securityHeaders } from "./middleware/headers.ts";
 import { jsonBody } from "./middleware/json-body.ts";
 import type { Repository } from "./repositories/repository.types.ts";
-import { authRoutes } from "./routes/auth.routes.ts";
-import type { Mailer } from "./services/mail.service.ts";
+import { authRoutes } from "./routes/auth.routes.ts"; // #email-password
+import { googleRoutes } from "./routes/google.routes.ts"; // #google
+import { sessionRoutes } from "./routes/session.routes.ts";
+import type { Services } from "./services/index.ts";
 
-export function createApp(repo: Repository, mailer: Mailer, options: AppOptions) {
+export function createApp(repo: Repository, services: Services, options: AppOptions) {
   return (
     new Elysia({ adapter: node() })
       .onRequest(({ set }) => {
@@ -23,6 +25,8 @@ export function createApp(repo: Repository, mailer: Mailer, options: AppOptions)
       .onError(handleError)
       .get("/health", () => ({ status: "ok" }))
       // Add your own routes here, next to this one.
-      .use(authRoutes(repo, mailer, options))
+      .use(sessionRoutes(repo, options))
+      .use(authRoutes(repo, services.mailer, options)) // #email-password
+      .use(googleRoutes(repo, options)) // #google
   );
 }

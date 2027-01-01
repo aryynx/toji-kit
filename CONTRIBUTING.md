@@ -26,11 +26,23 @@ The generator copies these layers into one folder, in order:
 1. `base`: app entry point, settings, repository interfaces
 2. `security`: headers, CSRF, rate limit, errors
 3. `sessions/cookie`: sessions and the login check
-4. `auth/email-password`: routes, controller, services, validators, tests
+4. `auth/<method>`, one for each chosen login method: routes, controller, services, tests
 5. the database folder: models and repository
 
 Each file belongs to one layer. Code that differs between databases goes in the database
 folder, and nowhere else.
+
+## Code that depends on the login method
+
+Shared files mark what only one login method needs, and the generator removes the rest:
+
+| In the template | Removed when the method is not chosen |
+|---|---|
+| First line `// #file google` | The whole file |
+| Line ending `// #google` | That line |
+| `// #if google` to `// #endif` | The block |
+
+Python files use `# #` in the same way. Check that a file still compiles with each method alone.
 
 ## Making a change
 

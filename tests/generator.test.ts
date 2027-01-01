@@ -28,10 +28,27 @@ describe("generate", () => {
     }
   }
 
+  for (const framework of Object.keys(FRAMEWORKS)) {
+    it(`adds only the chosen login methods to ${framework}`, () => {
+      const python = framework === "fastapi";
+      const has = (out: string, node: string, py: string) => existsSync(join(out, python ? py : node));
+      const password = ["src/services/auth.service.ts", "app/services/auth_service.py"] as const;
+      const google = ["src/services/google.service.ts", "app/services/google_service.py"] as const;
+      for (const auth of ["email-password", "google", "email-password,google"]) {
+        const out = generate({ framework, database: "postgres", auth, out: join(root, `${framework}-${auth}`) });
+        expect(has(out, ...password), auth).toBe(auth.includes("email-password"));
+        expect(has(out, ...google), auth).toBe(auth.includes("google"));
+        const manifest = readFileSync(join(out, python ? "pyproject.toml" : "package.json"), "utf8");
+        expect(/nodemailer|argon2/.test(manifest), auth).toBe(auth.includes("email-password"));
+      }
+    });
+  }
+
   it("rejects unknown choices and never overwrites", () => {
     const out = join(root, "once");
     expect(() => generate({ framework: "rails", database: "postgres", out })).toThrow("Unknown framework");
     expect(() => generate({ framework: "express", database: "sqlite", out })).toThrow("Unknown database");
+    expect(() => generate({ framework: "express", database: "postgres", auth: "sms", out })).toThrow("Unknown login");
     generate({ framework: "express", database: "postgres", out });
     expect(() => generate({ framework: "express", database: "postgres", out })).toThrow("already exists");
   });

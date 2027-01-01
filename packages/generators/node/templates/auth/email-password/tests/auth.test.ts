@@ -1,3 +1,4 @@
+// #file email-password
 // Runs the real app with an in-memory database and mailbox, so nothing else is needed.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
@@ -11,18 +12,23 @@ const resets = new Map<string, string>();
 const counts = new Map<string, number>();
 const mail: string[] = [];
 const byId = (id?: string) => [...users.values()].find((user) => user.id === id);
+const add = (email: string, passwordHash: string) => {
+  if (users.has(email)) return null;
+  const user = { id: String(users.size + 1), email, passwordHash };
+  users.set(email, user);
+  return { id: user.id, email };
+};
 
 const repo: Repository = {
   init: async () => {},
   close: async () => {},
-  createUser: async (email, passwordHash) => {
-    if (users.has(email)) return null;
-    const user = { id: String(users.size + 1), email, passwordHash };
-    users.set(email, user);
-    return { id: user.id, email };
-  },
+  createUser: async (email) => add(email, ""),
+  createUserWithPassword: async (email, passwordHash) => add(email, passwordHash),
   findUserByEmail: async (email) => users.get(email) ?? null,
-  updatePassword: async (userId, passwordHash) => void (byId(userId)!.passwordHash = passwordHash),
+  findCredentials: async (email) => users.get(email) ?? null,
+  setPassword: async (userId, passwordHash) => void (byId(userId)!.passwordHash = passwordHash),
+  findUserByOAuth: async () => null, // #google
+  linkOAuth: async () => {}, // #google
   createSession: async (tokenHash, userId) => void active.set(tokenHash, userId),
   findSessionUser: async (tokenHash) => byId(active.get(tokenHash)) ?? null,
   deleteSession: async (tokenHash) => void active.delete(tokenHash),
@@ -42,7 +48,12 @@ const repo: Repository = {
 };
 
 const mailer = { send: async (_to: string, _subject: string, text: string) => void mail.push(text) };
-const server = await listen(createApp(repo, mailer, { production: false, appUrl: "http://app.test" }), 0, "127.0.0.1");
+const options = {
+  production: false,
+  appUrl: "http://app.test",
+  google: { clientId: "id", clientSecret: "secret", redirectUri: "http://app.test/auth/google/callback" }, // #google
+};
+const server = await listen(createApp(repo, { mailer }, options), 0, "127.0.0.1");
 const url = `http://127.0.0.1:${server.port}`;
 after(() => server.close());
 

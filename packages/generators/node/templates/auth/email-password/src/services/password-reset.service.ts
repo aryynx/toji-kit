@@ -1,4 +1,4 @@
-import type { ResetTokenRepository, SessionRepository, UserRepository } from "../repositories/repository.types.ts";
+import type { PasswordRepository, ResetTokenRepository, SessionRepository, UserRepository } from "../repositories/repository.types.ts";
 import { HttpError } from "../utils/http-error.ts";
 import { hashPassword } from "../utils/password.ts";
 import { hashToken, newToken } from "../utils/token.ts";
@@ -21,10 +21,10 @@ export async function requestReset(repo: UserRepository & ResetTokenRepository, 
     .catch((error: Error) => console.error("Could not send the reset email:", error.message));
 }
 
-export async function resetPassword(repo: UserRepository & SessionRepository & ResetTokenRepository, token: string, password: string) {
+export async function resetPassword(repo: PasswordRepository & SessionRepository & ResetTokenRepository, token: string, password: string) {
   const userId = await repo.takeResetToken(hashToken(token));
   if (!userId) throw new HttpError(400, "That reset link is invalid or has expired.");
-  await repo.updatePassword(userId, await hashPassword(password));
+  await repo.setPassword(userId, await hashPassword(password));
   // Anyone who was logged in with the old password is logged out.
   await repo.deleteUserSessions(userId);
 }

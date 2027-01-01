@@ -1,8 +1,8 @@
+// #file email-password
 // Which URL calls what, and the middleware in front of it.
 import { type Request, Router } from "express";
 import type { AppOptions } from "../config/env.ts";
 import { authController } from "../controllers/auth.controller.ts";
-import { requireAuth } from "../middleware/auth.ts";
 import { rateLimit } from "../middleware/rate-limit.ts";
 import type { Repository } from "../repositories/repository.types.ts";
 import type { Mailer } from "../services/mail.service.ts";
@@ -24,8 +24,6 @@ export function authRoutes(repo: Repository, mailer: Mailer, options: AppOptions
     auth.forgotPassword,
   );
   router.post("/reset-password", byIp("reset", LIMITS.reset), auth.newPassword);
-  router.post("/logout", auth.logOut);
-  router.get("/me", requireAuth(repo), auth.me);
 
   return router;
 }

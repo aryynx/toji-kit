@@ -1,13 +1,17 @@
 // Puts the PostgreSQL repositories together behind one connection pool.
 import pg from "pg";
 import { RATE_LIMITS_TABLE } from "../models/rate-limit.model.ts";
-import { RESET_TOKENS_TABLE } from "../models/reset-token.model.ts";
+import { OAUTH_ACCOUNTS_TABLE } from "../models/oauth-account.model.ts"; // #google
+import { PASSWORDS_TABLE } from "../models/password.model.ts"; // #email-password
+import { RESET_TOKENS_TABLE } from "../models/reset-token.model.ts"; // #email-password
 import { SESSIONS_TABLE } from "../models/session.model.ts";
 import { USERS_TABLE } from "../models/user.model.ts";
+import { oauthRepository } from "./oauth.repository.ts"; // #google
+import { passwordRepository } from "./password.repository.ts"; // #email-password
 import { query } from "./query.ts";
 import { rateLimitRepository } from "./rate-limit.repository.ts";
 import type { Repository } from "./repository.types.ts";
-import { resetTokenRepository } from "./reset-token.repository.ts";
+import { resetTokenRepository } from "./reset-token.repository.ts"; // #email-password
 import { sessionRepository } from "./session.repository.ts";
 import { userRepository } from "./user.repository.ts";
 
@@ -17,7 +21,9 @@ const SCHEMA = [
   "SELECT pg_advisory_xact_lock(727274);",
   USERS_TABLE,
   SESSIONS_TABLE,
-  RESET_TOKENS_TABLE,
+  PASSWORDS_TABLE, // #email-password
+  RESET_TOKENS_TABLE, // #email-password
+  OAUTH_ACCOUNTS_TABLE, // #google
   RATE_LIMITS_TABLE,
   "DELETE FROM rate_limits WHERE reset_at < now();",
 ].join("\n");
@@ -32,7 +38,9 @@ export function createRepository(url: string): Repository {
     close: () => pool.end(),
     ...userRepository(db),
     ...sessionRepository(db),
-    ...resetTokenRepository(db),
+    ...passwordRepository(db), // #email-password
+    ...resetTokenRepository(db), // #email-password
+    ...oauthRepository(db), // #google
     ...rateLimitRepository(db),
   };
 }

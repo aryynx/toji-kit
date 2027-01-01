@@ -4,13 +4,22 @@ from sqlalchemy import create_engine, delete, func, text
 from sqlalchemy.engine import make_url
 
 from app.models import metadata, rate_limits
+from app.repositories.oauth_repository import PostgresOAuthRepository  # #google
+from app.repositories.password_repository import PostgresPasswordRepository  # #email-password
 from app.repositories.rate_limit_repository import PostgresRateLimitRepository
-from app.repositories.reset_token_repository import PostgresResetTokenRepository
+from app.repositories.reset_token_repository import PostgresResetTokenRepository  # #email-password
 from app.repositories.session_repository import PostgresSessionRepository
 from app.repositories.user_repository import PostgresUserRepository
 
 
-class PostgresRepository(PostgresUserRepository, PostgresSessionRepository, PostgresResetTokenRepository, PostgresRateLimitRepository):
+class PostgresRepository(
+    PostgresUserRepository,
+    PostgresPasswordRepository,  # #email-password
+    PostgresResetTokenRepository,  # #email-password
+    PostgresOAuthRepository,  # #google
+    PostgresSessionRepository,
+    PostgresRateLimitRepository,
+):
     def __init__(self, url: str):
         # Accepts the usual postgres:// and postgresql:// forms, as Neon gives them.
         self.engine = create_engine(make_url(url).set(drivername="postgresql+psycopg"), pool_pre_ping=True)

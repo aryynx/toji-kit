@@ -6,11 +6,13 @@ import { handleError, notFound } from "./middleware/errors.ts";
 import { securityHeaders } from "./middleware/headers.ts";
 import { acceptJson } from "./middleware/json-body.ts";
 import type { Repository } from "./repositories/repository.types.ts";
-import { authRoutes } from "./routes/auth.routes.ts";
-import type { Mailer } from "./services/mail.service.ts";
+import { authRoutes } from "./routes/auth.routes.ts"; // #email-password
+import { googleRoutes } from "./routes/google.routes.ts"; // #google
+import { sessionRoutes } from "./routes/session.routes.ts";
+import type { Services } from "./services/index.ts";
 import { MAX_BODY_BYTES } from "./utils/security-headers.ts";
 
-export function createApp(repo: Repository, mailer: Mailer, options: AppOptions) {
+export function createApp(repo: Repository, services: Services, options: AppOptions) {
   const app = fastify({
     bodyLimit: MAX_BODY_BYTES,
     // Behind a load balancer the real client address is in X-Forwarded-For.
@@ -29,6 +31,8 @@ export function createApp(repo: Repository, mailer: Mailer, options: AppOptions)
   app.setNotFoundHandler(notFound);
   app.get("/health", async () => ({ status: "ok" }));
   // Add your own routes here, next to this one.
-  app.register(authRoutes(repo, mailer, options), { prefix: "/auth" });
+  app.register(sessionRoutes(repo, options), { prefix: "/auth" });
+  app.register(authRoutes(repo, services.mailer, options), { prefix: "/auth" }); // #email-password
+  app.register(googleRoutes(repo, options), { prefix: "/auth" }); // #google
   return app;
 }
