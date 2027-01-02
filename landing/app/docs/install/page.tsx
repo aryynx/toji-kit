@@ -34,7 +34,7 @@ tojikit`}</Code>
       <h2>Questions it asks</h2>
       <ol>
         <li>Project name (the folder to create).</li>
-        <li>What you are building. Only “Authentication only” can be picked today.</li>
+        <li>What you are building: authentication only, or a CRM with login and linked records.</li>
         <li>Framework: Express or FastAPI.</li>
         <li>Database: PostgreSQL or MongoDB.</li>
         <li>Login methods. Space picks, Enter confirms.</li>
@@ -49,7 +49,7 @@ npx tojikit my-app --yes`}</Code>
         head={["Flag", "Values", "Default"]}
         rows={[
           ["`[name]`", "Folder to create", "`my-app`"],
-          ["`--type`", "`auth`", "`auth`"],
+          ["`--type`", "`auth`, `crm`", "`auth`"],
           ["`--framework`", "`express`, `fastapi`", "`express`"],
           ["`--database`", "`postgres`, `mongodb`", "`postgres`"],
           ["`--auth`", "Any of `email-password`, `google`, `magic-link`, separated by commas", "`email-password`"],
@@ -66,9 +66,10 @@ npx tojikit my-app --yes`}</Code>
       <Code>{`git clone https://github.com/aryynx/toji-kit.git
 cd toji-kit
 pnpm install
-pnpm generate --framework express --database postgres`}</Code>
+pnpm generate --framework express --database postgres
+pnpm generate --type crm --framework fastapi --database mongodb --out ./sales`}</Code>
       <p>
-        This creates <code>.generated/express-postgres/</code>. It also takes <code>--auth</code> and <code>--out</code>.
+        The first example creates <code>.generated/express-postgres/</code>. The second creates a CRM in <code>sales/</code>.
       </p>
     </>
   );

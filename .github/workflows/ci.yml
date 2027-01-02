@@ -28,6 +28,20 @@ jobs:
       matrix:
         framework: [express, fastapi]
         database: [postgres, mongodb]
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+      mongodb:
+        image: mongo:8
+        ports: ["27017:27017"]
+        options: --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1})'" --health-interval 5s --health-retries 20
+      mail:
+        image: axllent/mailpit:latest
+        ports: ["1025:1025"]
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -57,6 +71,18 @@ jobs:
           cd "$RUNNER_TEMP/app"
           uv sync
           uv run pytest -q
+
+      - name: Run a CRM app against a real database
+        env:
+          CRM_VERIFY_GRAPHQL: ${{ matrix.framework == 'express' && matrix.database == 'postgres' && '1' || '0' }}
+          DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgres://postgres:ci-only@127.0.0.1:5432/postgres' || 'mongodb://127.0.0.1:27017/app' }}
+          SMTP_URL: smtp://127.0.0.1:1025
+        run: |
+          node packages/core/generator/generate.ts --framework ${{ matrix.framework }} --database ${{ matrix.database }} \
+            --type crm --auth email-password,google,magic-link --out "$RUNNER_TEMP/crm"
+          if [ "${{ matrix.framework }}" = express ]; then (cd "$RUNNER_TEMP/crm" && npm install && npm run typecheck && npm test)
+          else (cd "$RUNNER_TEMP/crm" && uv sync && uv run pytest -q); fi
+          node tests/e2e/crm.mjs "$RUNNER_TEMP/crm"
 
   website:
     runs-on: ubuntu-latest

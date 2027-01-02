@@ -8,7 +8,7 @@ export async function create(given: Partial<Answers>, yes: boolean): Promise<voi
   const answers = yes || !process.stdin.isTTY ? { ...DEFAULTS, ...given } : await ask(given);
   const type = MANIFEST.types[answers.type];
   if (!type) throw new Error(`Unknown type "${answers.type}". Choose: ${Object.keys(MANIFEST.types).join(", ")}.`);
-  if (type.comingSoon) throw new Error(`${type.label} is coming soon. Choose auth for now.`);
+  if (type.comingSoon) throw new Error(`${type.label} is coming soon. Choose auth or crm for now.`);
   const framework = MANIFEST.frameworks[answers.framework];
   if (framework?.comingSoon) throw new Error(`${framework.label} is coming soon. Choose express or fastapi for now.`);
 

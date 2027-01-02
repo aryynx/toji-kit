@@ -70,7 +70,7 @@ def _add(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(prog="tojikit add resource",
                                      description="Routes, database code and tests for one kind of record.")
     parser.add_argument("name", help="for example: note")
-    parser.add_argument("fields", nargs="+", help="name:type, where type is string, text, number or boolean")
+    parser.add_argument("fields", nargs="+", help="name:type (string, text, number, boolean), name:choice:a,b or name:ref:resource; end with ? if optional")
     args = parser.parse_args(argv)
     try:
         files = add_resource(Path.cwd(), args.name, args.fields)
@@ -89,7 +89,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="tojikit", description="Create a backend you own, with login built in.",
                                      epilog="Send simulated users through a running app: tojikit bots --help")
     parser.add_argument("name", nargs="?", help="folder to create")
-    parser.add_argument("--type", help="auth (more coming soon)")
+    parser.add_argument("--type", help="auth or crm (more coming soon)")
     parser.add_argument("--framework", help="express or fastapi")
     parser.add_argument("--database", help=" or ".join(MANIFEST["databases"]))
     parser.add_argument("--auth", help="any of email-password, google, magic-link, separated by commas")
@@ -105,11 +105,11 @@ def main(argv: list[str] | None = None) -> None:
         if not kind:
             raise ValueError(f'Unknown type "{answers["type"]}". Choose: {", ".join(MANIFEST["types"])}.')
         if kind.get("comingSoon"):
-            raise ValueError(f"{kind['label']} is coming soon. Choose auth for now.")
+            raise ValueError(f"{kind['label']} is coming soon. Choose auth or crm for now.")
         framework = MANIFEST["frameworks"].get(answers["framework"], {})
         if framework.get("comingSoon"):
             raise ValueError(f"{framework['label']} is coming soon. Choose express or fastapi for now.")
-        out = generate(answers["framework"], answers["database"], answers["name"], answers["auth"])
+        out = generate(answers["framework"], answers["database"], answers["name"], answers["auth"], answers["type"])
     except (KeyboardInterrupt, EOFError):
         sys.exit("\nNothing was created.")
     except ValueError as error:

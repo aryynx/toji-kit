@@ -89,6 +89,10 @@
 .meter { height: 0.35rem; border-radius: 9px; background: var(--fill); overflow: hidden; }
 .meter span { display: block; height: 100%; background: #34c759; transition: width 400ms var(--ease); }
 .results { margin-top: 0.75rem; }
+.checks { display: grid; gap: 1rem; }
+.checks details > summary { cursor: pointer; }
+.coverage { list-style: disc; padding-inline-start: 1.4rem; margin-block: 0.75rem; }
+.coverage li + li { margin-top: 0.4rem; }
 .results li + li { border-top: 1px solid var(--edge); }
 .results summary { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem 0.25rem; cursor: pointer; list-style: none; }
 .results summary span { flex: 1; }

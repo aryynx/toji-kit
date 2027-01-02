@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, Request
 
 from app.controllers.__one___controller import __One__Controller
 from app.middleware.auth import require_auth
@@ -19,8 +19,8 @@ def __one___routes(sessions: SessionRepository, store=None) -> APIRouter:
     Owner = Annotated[User, Depends(current_user)]
 
     @router.get("")
-    def list_all(user: Owner):
-        return __one__.list(user.id)
+    def list_all(request: Request, user: Owner):
+        return __one__.list(user.id, dict(request.query_params))
 
     @router.post("", status_code=201)
     def create(user: Owner, body: Payload = None):

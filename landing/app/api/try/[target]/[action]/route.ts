@@ -13,6 +13,10 @@ async function handle(request: NextRequest, { params }: Context) {
   }
 
   let body: unknown;
+  if (action === "graphqlCompanies") {
+    if (target !== "express-postgres") return Response.json({ message: "GraphQL is available on Express/PostgreSQL CRM." }, { status: 404 });
+    body = { query: "{ companies(limit: 5) { companies { id name } next } }" };
+  }
   if (["register", "login", "forgot", "reset", "verify", "magicSend", "magicLogin"].includes(action)) {
     const input = await request.json().catch(() => null);
     const pick = (name: string) => String(input?.[name] ?? "");

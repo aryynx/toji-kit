@@ -2,11 +2,11 @@
 import type { RequestHandler } from "express";
 import type { __One__Store } from "../repositories/__one__.types.ts";
 import { change__One__, create__One__, delete__One__, get__One__, list__Many__ } from "../services/__one__.service.ts";
-import { parse__One__, parse__One__Changes } from "../validators/__one__.validator.ts";
+import { parse__One__, parse__One__Changes, parse__One__Query } from "../validators/__one__.validator.ts";
 
 export function __camel__Controller(store: __One__Store) {
-  const list: RequestHandler = async (_req, res) => {
-    res.json({ __many__: await list__Many__(store, res.locals.user.id) });
+  const list: RequestHandler = async (req, res) => {
+    res.json(await list__Many__(store, res.locals.user.id, parse__One__Query(req.query)));
   };
   const create: RequestHandler = async (req, res) => {
     res.status(201).json({ __one__: await create__One__(store, res.locals.user.id, parse__One__(req.body)) });
