@@ -5,15 +5,15 @@ from typing import Any
 from fastapi import Response
 
 from app.services.__one___service import change___one__, create___one__, delete___one__, get___one__, list___many__
-from app.validators.__one___validator import parse___one__, parse___one___changes
+from app.validators.__one___validator import parse___one__, parse___one___changes, parse___one___query
 
 
 class __One__Controller:
     def __init__(self, store):
         self.store = store
 
-    def list(self, user_id: str) -> dict:
-        return {"__many__": list___many__(self.store, user_id)}
+    def list(self, user_id: str, options: dict) -> dict:
+        return list___many__(self.store, user_id, *parse___one___query(options))
 
     def create(self, user_id: str, body: Any) -> dict:
         return {"__one__": create___one__(self.store, user_id, parse___one__(body))}

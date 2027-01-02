@@ -32,8 +32,11 @@ class Store:
     def __init__(self):
         self.rows: dict[str, tuple[str, dict]] = {}
 
-    def list(self, user_id):
-        return [item for owner, item in self.rows.values() if owner == user_id]
+    def list(self, user_id, limit, after, filters):
+        own = [item for owner, item in reversed(self.rows.values()) if owner == user_id]
+        matching = [item for item in own if all(item.get(key) == value for key, value in filters.items())]
+        start = next((i + 1 for i, item in enumerate(matching) if item["id"] == after), 0)
+        return matching[start : start + limit + 1]
 
     def find(self, user_id, item_id):
         owner, item = self.rows.get(item_id, (None, None))
@@ -95,7 +98,19 @@ def test_another_user_cannot_see_change_or_delete_it(api, sessions):
     assert api.get(path).status_code == 404
     assert api.patch(path, json=SAMPLE).status_code == 404
     assert api.delete(path).status_code == 404
-    assert api.get("/__many__").json() == {"__many__": []}
+    assert api.get("/__many__").json() == {"__many__": [], "next": None}
+
+
+def test_lists_come_a_page_at_a_time(api, sessions):
+    log_in(api, sessions, "cat")
+    for _ in range(3):
+        api.post("/__many__", json=SAMPLE)
+    first = api.get("/__many__?limit=2").json()
+    assert len(first["__many__"]) == 2
+    second = api.get(f"/__many__?limit=2&after={first['next']}").json()
+    assert len(second["__many__"]) == 1 and second["next"] is None
+    for query in ["?limit=0", "?limit=101", "?after=x", "?user_id=ann"]:
+        assert api.get(f"/__many__{query}").status_code == 400, query
 
 
 def test_wrong_or_extra_fields_are_refused(api, sessions):
@@ -104,3 +119,4 @@ def test_wrong_or_extra_fields_are_refused(api, sessions):
     assert api.post("/__many__", json={**SAMPLE, "user_id": "bob"}).status_code == 400
     assert api.post("/__many__", json={**SAMPLE, "id": str(uuid.uuid4())}).status_code == 400
     assert api.get("/__many__/not-an-id").status_code == 404
+    @choice assert api.post("/__many__", json={**SAMPLE, "__field__": "no such choice"}).status_code == 400

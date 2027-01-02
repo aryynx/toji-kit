@@ -8,6 +8,7 @@ from tojikit.generate import PACKAGES
 
 TEMPLATES = PACKAGES / "resources"
 NAME = re.compile(r"[a-z][a-z0-9_]{0,30}")
+UUID = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
 
 def _plural(word: str) -> str:
@@ -18,6 +19,74 @@ def _plural(word: str) -> str:
 
 def _pascal(word: str) -> str:
     return "".join(part[:1].upper() + part[1:] for part in word.split("_"))
+
+
+def _describe(given: str, one: str, rules: dict) -> dict[str, str]:
+    """Turns "name:type", "stage:choice:a,b" or "company_id:ref:company" into what the templates need."""
+    field, *rest = re.sub(r"\?\Z", "", given).split(":")
+    kind = rest[0] if rest else "string"
+    argument = rest[1] if len(rest) > 1 else None
+    if not NAME.fullmatch(field) or len(rest) > 2 or (kind in ("choice", "ref")) != (argument is not None):
+        raise ValueError(f'"{given}" is not a field. Write name:type, name:choice:a,b or name:ref:resource.')
+    if field in rules["reservedFields"]:
+        raise ValueError(f'"{field}" cannot be a field name.')
+    # A link can always be empty, so deleting what it points at never deletes this record.
+    optional = given.endswith("?") or kind == "ref"
+    check = ""
+    if kind == "choice":
+        values = argument.split(",")
+        if not all(NAME.fullmatch(value) for value in values) or len(set(values)) != len(values):
+            raise ValueError(f'"{given}": list different choices made of small letters, digits and _.')
+        quoted = ", ".join(f'"{value}"' for value in values)
+        listed = ", ".join(f"'{value}'" for value in values)
+        check = f'"{field}" IN ({listed})'
+        spec = {"sql": "text", "zod": f"z.enum([{quoted}])", "ts": " | ".join(f'"{value}"' for value in values),
+                "py": f"Literal[{quoted}]", "column": "Text", "tsSample": f'"{values[0]}"', "pySample": f'"{values[0]}"'}
+    elif kind == "ref":
+        if not NAME.fullmatch(argument) or argument == one:
+            raise ValueError(f'"{given}" must name another resource.')
+        spec = {"sql": "uuid", "zod": f"z.string().regex(/{UUID}/)", "ts": "string",
+                "py": f'Annotated[str, Field(pattern=r"{UUID}")]', "column": "Uuid", "tsSample": "null", "pySample": "None"}
+    else:
+        if kind not in rules["types"]:
+            raise ValueError(f'Unknown type "{kind}". Choose: {", ".join([*rules["types"], "choice", "ref"])}.')
+        spec = rules["types"][kind]
+    target = _plural(argument) if kind == "ref" else ""
+    constraint = f" CHECK ({check})" if check else ""
+    return {
+        "field": field,
+        "kind": kind,
+        "optional": "yes" if optional else "",
+        "sql": f"{spec['sql']}{'' if optional else ' NOT NULL'}{constraint}",
+        "zod": f"{spec['zod']}.nullable().optional()" if optional else spec["zod"],
+        "filter": spec["zod"],
+        "pyfilter": spec["py"],
+        "ts": f"{spec['ts']} | null" if optional else spec["ts"],
+        "mark": "?" if optional else "",
+        "py": f"{spec['py']} | None" if optional else spec["py"],
+        "default": " = None" if optional else "",
+        "column": spec["column"],
+        "nullable": "True" if optional else "False",
+        "pycheck": check.replace('"', '\\"'),
+        "tsSample": spec["tsSample"],
+        "pySample": spec["pySample"],
+        "target": target,
+        "targetOne": argument if kind == "ref" else "",
+        "TARGET": target.upper(),
+    }
+
+
+def _fields_for(marker: str, fields: list[dict]) -> list[dict]:
+    """Which fields each marker in a template repeats over."""
+    if marker in ("ref", "choice"):
+        return [item for item in fields if item["kind"] == marker]
+    if marker == "filter":
+        return [item for item in fields if item["kind"] in ("ref", "choice")]
+    if marker == "optional":
+        return [item for item in fields if item["optional"]]
+    if marker == "target":
+        return list({item["target"]: item for item in fields if item["kind"] == "ref"}.values())
+    return fields
 
 
 def _read(path: Path) -> str:
@@ -56,17 +125,7 @@ def add_resource(app: Path, one: str, given_fields: list[str]) -> list[str]:
     if not given_fields:
         raise ValueError("Give at least one field, like title:string.")
 
-    fields = []
-    for given in given_fields:
-        field, *rest = given.split(":")
-        kind = rest[0] if rest else "string"
-        if not NAME.fullmatch(field) or len(rest) > 1:
-            raise ValueError(f'"{given}" is not a field. Write it as name:type.')
-        if field in rules["reservedFields"]:
-            raise ValueError(f'"{field}" cannot be a field name.')
-        if kind not in rules["types"]:
-            raise ValueError(f'Unknown type "{kind}". Choose: {", ".join(rules["types"])}.')
-        fields.append({"field": field, **rules["types"][kind]})
+    fields = [_describe(given, one, rules) for given in given_fields]
     if len({item["field"] for item in fields}) != len(fields):
         raise ValueError("A field is listed twice.")
 
@@ -82,15 +141,29 @@ def add_resource(app: Path, one: str, given_fields: list[str]) -> list[str]:
             text = text.replace(key, value)
         return text
 
+    def block(match: re.Match) -> str:
+        return match[3] if bool(_fields_for(match[2], fields)) != bool(match[1]) else ""
+
     def repeat(match: re.Match) -> str:
-        indent, body = match[1], match[2]
+        indent, marker, body = match[1], match[2], match[3]
         lines = []
-        for item in fields:
+        for item in _fields_for(marker, fields):
             line = body
             for key, value in item.items():
                 line = line.replace(f"__{key}__", value)
-            lines.append(indent + line)
-        return "\n".join(lines)
+            lines.append(f"{indent}{line}\n")
+        return "".join(lines)
+
+    def expand(text: str) -> str:
+        text = re.sub(r"(?ms)^@if (no)?(\w+)\n(.*?)^@end\n", block, text)
+        text = re.sub(r"(?m)^([ \t]*)@(each|ref|choice|filter|optional|target) (.*)\n", repeat, text)
+        return re.sub(r"\n{4,}", "\n\n\n", text)
+
+    for item in _fields_for("target", fields):
+        one_of = item["targetOne"]
+        file = f"src/repositories/{one_of}.repository.ts" if framework == "express" else f"app/repositories/{one_of}_repository.py"
+        if not (app / file).is_file():
+            raise ValueError(f'Add "{one_of}" first: nothing to link to yet.')
 
     # Everything is worked out before anything is written, so a mistake leaves the app untouched.
     writes: dict[str, str] = {}
@@ -101,10 +174,13 @@ def add_resource(app: Path, one: str, given_fields: list[str]) -> list[str]:
                 continue
             target = fill(source.relative_to(root).as_posix())
             if (app / target).exists():
-                if re.search(r"/database\.(ts|py)\Z", target):
+                if re.search(r"/(database|links)\.(ts|py)\Z", target):
                     continue
                 raise ValueError(f'{target} already exists. Is "{one}" added already?')
-            writes[target] = fill(re.sub(r"(?m)^([ \t]*)@each (.*)$", repeat, _read(source)))
+            template = _read(source)
+            if target.endswith(".py"):
+                template = template.replace("__filter__", "__pyfilter__")
+            writes[target] = fill(expand(template))
 
     node = framework == "express"
     entry = "src/app.ts" if node else "app/main.py"

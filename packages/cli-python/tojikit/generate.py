@@ -63,7 +63,8 @@ def _prune(folder: Path, chosen: list[str]) -> None:
             _write(path, selected)
 
 
-def generate(framework: str, database: str, out: str | Path, auth: str = "email-password") -> Path:
+def generate(framework: str, database: str, out: str | Path, auth: str = "email-password", type: str = "auth") -> Path:
+    crm_graphql = type == "crm" and framework == "express" and database == "postgres"
     methods = list(dict.fromkeys(item.strip() for item in auth.split(",")))
     if not all(item in MANIFEST["authMethods"] for item in methods):
         raise ValueError(f'Unknown login method in "{auth}". Choose: {", ".join(MANIFEST["authMethods"])}.')
@@ -75,12 +76,20 @@ def generate(framework: str, database: str, out: str | Path, auth: str = "email-
         raise ValueError(f'Unknown framework "{framework}". Choose: {", ".join(FRAMEWORKS)}.')
     if database not in MANIFEST["databases"]:
         raise ValueError(f'Unknown database "{database}". Choose: {", ".join(MANIFEST["databases"])}.')
+    kind = MANIFEST["types"].get(type)
+    if kind is None:
+        raise ValueError(f'Unknown type "{type}". Choose: {", ".join(MANIFEST["types"])}.')
+    if kind.get("comingSoon"):
+        raise ValueError(f"{kind['label']} is coming soon. Choose auth or crm for now.")
+    resources = kind.get("resources", {})
     out = Path(out).resolve()
     # Never overwrite: the folder may hold code someone has edited.
     if out.exists():
         raise ValueError(f"{out} already exists. Remove it or choose another name.")
 
     chosen = FRAMEWORKS[framework]
+    if resources and chosen.get("comingSoon"):
+        raise ValueError(f"{kind['label']} is not available for {chosen['label']} yet.")
     language, port = chosen["language"], chosen["port"]
     if magic and chosen.get("comingSoon"):
         raise ValueError(f"Magic link login is not available for {chosen['label']} yet.")
@@ -96,7 +105,9 @@ def generate(framework: str, database: str, out: str | Path, auth: str = "email-
             if (source / layer).is_dir():
                 shutil.copytree(source / layer, out, dirs_exist_ok=True, ignore=SKIP)
     shutil.copytree(PACKAGES / "databases" / database / db[language]["folder"], out, dirs_exist_ok=True, ignore=SKIP)
-    _prune(out, methods)
+    if crm_graphql:
+        shutil.copytree(templates / "crm-graphql", out, dirs_exist_ok=True, ignore=SKIP)
+    _prune(out, [*methods, "crm-graphql"] if crm_graphql else methods)
     (out / "gitignore").rename(out / ".gitignore")
     (out / "dockerignore").rename(out / ".dockerignore")
 
@@ -110,6 +121,7 @@ def generate(framework: str, database: str, out: str | Path, auth: str = "email-
                 **(mail_packages[key] if mails else {}),
                 **chosen[key],
                 **db["node"][key],
+                **(MANIFEST["crmGraphql"]["dependencies"] if crm_graphql and key == "dependencies" else {}),
             }
         _write(out / "package.json", json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
         for file in ("Dockerfile", "src/config/env.ts"):
@@ -233,10 +245,19 @@ def generate(framework: str, database: str, out: str | Path, auth: str = "email-
         "",
     ])
     mail = " mail" if mails else ""
+    intro = f"{kind['label']} with login by" if resources else "Login with"
+    usage = "\n" + _read(out / "README.md") if crm_graphql else ""
     _write(
         out / "README.md",
-        f"# {name}\n\nLogin with {' and '.join(methods)}, using {framework} and {database}.\n\n"
+        f"# {name}\n\n{intro} {' and '.join(methods)}, using {framework} and {database}.\n\n"
         f"```sh\ncp .env.example .env\ndocker compose up -d db{mail}\n{run}\n```\n\n"
-        f"Or run everything in Docker: `docker compose up --build`.\n\n{guide}",
+        f"Or run everything in Docker: `docker compose up --build`.\n\n{guide}{usage}",
     )
+    # The app type's records, each written the same way "tojikit add resource" writes one.
+    if resources:
+        # Imported here: add_resource reads the template folder from this module.
+        from tojikit.add_resource import add_resource
+
+        for resource, fields in resources.items():
+            add_resource(out, resource, fields.split(" "))
     return out

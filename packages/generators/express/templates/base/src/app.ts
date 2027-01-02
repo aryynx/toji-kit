@@ -10,6 +10,7 @@ import { verificationRoutes } from "./routes/verification.routes.ts"; // #email-
 import { googleRoutes } from "./routes/google.routes.ts"; // #google
 import { magicLinkRoutes } from "./routes/magic-link.routes.ts"; // #magic-link
 import { adminRoutes } from "./routes/admin.routes.ts";
+import { graphqlRoutes } from "./routes/graphql.routes.ts"; // #crm-graphql
 import { sessionRoutes } from "./routes/session.routes.ts";
 import type { Services } from "./services/index.ts";
 import { MAX_BODY_BYTES } from "./utils/security-headers.ts";
@@ -37,6 +38,7 @@ export function createApp(repo: Repository, services: Services, options: AppOpti
   app.use("/auth", googleRoutes(repo, options)); // #google
   app.use("/auth", magicLinkRoutes(repo, services.mailer, options)); // #magic-link
   app.use("/admin", adminRoutes(repo));
+  app.use("/graphql", graphqlRoutes(repo)); // #crm-graphql
   app.use(notFound, handleError);
   return app;
 }

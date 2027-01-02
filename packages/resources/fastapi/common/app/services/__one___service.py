@@ -17,8 +17,10 @@ def _known(item_id: str) -> str:
         raise _missing() from None
 
 
-def list___many__(store, user_id: str) -> list[dict]:
-    return store.list(user_id)
+def list___many__(store, user_id: str, limit: int, after: str | None, filters: dict) -> dict:
+    found = store.list(user_id, limit, after, filters)
+    __many__ = found[:limit]
+    return {"__many__": __many__, "next": __many__[-1]["id"] if len(found) > limit else None}
 
 
 def create___one__(store, user_id: str, values: dict) -> dict:

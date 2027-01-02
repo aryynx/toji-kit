@@ -1,10 +1,80 @@
 {
   "types": {
-    "string": { "sql": "text", "zod": "z.string().min(1).max(200).regex(/^[^\\0]*$/)", "ts": "string", "py": "Annotated[str, Field(min_length=1, max_length=200, pattern=r\"^[^\\x00]*$\")]", "column": "Text", "tsSample": "\"hello\"", "pySample": "\"hello\"" },
-    "text": { "sql": "text", "zod": "z.string().max(5000).regex(/^[^\\0]*$/)", "ts": "string", "py": "Annotated[str, Field(max_length=5000, pattern=r\"^[^\\x00]*$\")]", "column": "Text", "tsSample": "\"A longer note.\"", "pySample": "\"A longer note.\"" },
-    "number": { "sql": "double precision", "zod": "z.number()", "ts": "number", "py": "Annotated[float, Field(allow_inf_nan=False)]", "column": "Double", "tsSample": "42", "pySample": "42" },
-    "boolean": { "sql": "boolean", "zod": "z.boolean()", "ts": "boolean", "py": "bool", "column": "Boolean", "tsSample": "true", "pySample": "True" }
+    "string": {
+      "sql": "text",
+      "zod": "z.string().min(1).max(200).regex(/^[^\\0]*$/)",
+      "ts": "string",
+      "py": "Annotated[str, Field(min_length=1, max_length=200, pattern=r\"^[^\\x00]*$\")]",
+      "column": "Text",
+      "tsSample": "\"hello\"",
+      "pySample": "\"hello\""
+    },
+    "text": {
+      "sql": "text",
+      "zod": "z.string().max(5000).regex(/^[^\\0]*$/)",
+      "ts": "string",
+      "py": "Annotated[str, Field(max_length=5000, pattern=r\"^[^\\x00]*$\")]",
+      "column": "Text",
+      "tsSample": "\"A longer note.\"",
+      "pySample": "\"A longer note.\""
+    },
+    "number": {
+      "sql": "double precision",
+      "zod": "z.number()",
+      "ts": "number",
+      "py": "Annotated[float, Field(allow_inf_nan=False)]",
+      "column": "Double",
+      "tsSample": "42",
+      "pySample": "42"
+    },
+    "boolean": {
+      "sql": "boolean",
+      "zod": "z.boolean()",
+      "ts": "boolean",
+      "py": "bool",
+      "column": "Boolean",
+      "tsSample": "true",
+      "pySample": "True"
+    }
   },
-  "reservedResources": ["admin", "auth", "database", "email_token", "health", "oauth_account", "password_credential", "rate_limit", "repository", "role", "session", "user"],
-  "reservedFields": ["id", "user_id", "created_at", "class", "def", "from", "import", "return", "global", "pass", "none", "true", "false", "lambda", "yield", "json", "schema", "validate", "construct", "copy", "dict"]
+  "reservedResources": [
+    "admin",
+    "auth",
+    "database",
+    "email_token",
+    "health",
+    "oauth_account",
+    "password_credential",
+    "rate_limit",
+    "repository",
+    "role",
+    "session",
+    "user",
+    "link"
+  ],
+  "reservedFields": [
+    "id",
+    "user_id",
+    "created_at",
+    "class",
+    "def",
+    "from",
+    "import",
+    "return",
+    "global",
+    "pass",
+    "none",
+    "true",
+    "false",
+    "lambda",
+    "yield",
+    "json",
+    "schema",
+    "validate",
+    "construct",
+    "copy",
+    "dict",
+    "limit",
+    "after"
+  ]
 }

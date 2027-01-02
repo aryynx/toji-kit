@@ -59,7 +59,12 @@
     },
     "crm": {
       "label": "CRM",
-      "comingSoon": true
+      "resources": {
+        "company": "name website:string? industry:string?",
+        "contact": "name email:string? phone:string? company_id:ref:company",
+        "deal": "title value:number stage:choice:lead,qualified,proposal,won,lost company_id:ref:company contact_id:ref:contact",
+        "activity": "kind:choice:call,email,meeting,task note:text done:boolean contact_id:ref:contact deal_id:ref:deal"
+      }
     },
     "ecommerce": {
       "label": "E-commerce",
@@ -86,6 +91,11 @@
     "devDependencies": {
       "@types/node": "26.6.12",
       "typescript": "7.1.2"
+    }
+  },
+  "crmGraphql": {
+    "dependencies": {
+      "graphql": "16.16.0"
     }
   },
   "mail": {

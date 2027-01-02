@@ -13,6 +13,7 @@ import {
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { addResource } from "./add-resource.ts";
 
 const PACKAGES = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -34,9 +35,10 @@ export const MANIFEST = JSON.parse(readFileSync(new URL("manifest.json", import.
   databases: Record<string, string>;
   auth: Record<string, string>;
   authMethods: string[];
-  types: Record<string, { label: string; comingSoon?: boolean }>;
+  types: Record<string, { label: string; comingSoon?: boolean; resources?: Record<string, string> }>;
   coreLayers: string[];
   nodeBase: { dependencies: Record<string, string>; devDependencies: Record<string, string> };
+  crmGraphql: { dependencies: Record<string, string> };
   mail: { dependencies: Record<string, string>; devDependencies: Record<string, string> };
   emailPassword: { python: string[] };
   pythonBase: string[];
@@ -95,8 +97,9 @@ function edit(file: string, change: (text: string) => string) {
   writeFileSync(file, change(readFileSync(file, "utf8")));
 }
 
-export function generate(options: { framework: string; database: string; out: string; auth?: string }): string {
-  const { framework, database } = options;
+export function generate(options: { framework: string; database: string; out: string; auth?: string; type?: string }): string {
+  const { framework, database, type = "auth" } = options;
+  const crmGraphql = type === "crm" && framework === "express" && database === "postgres";
   const auth = [...new Set((options.auth ?? "email-password").split(",").map((item) => item.trim()))];
   if (!auth.every((item) => AUTH_METHODS.includes(item))) {
     throw new Error(`Unknown login method in "${options.auth}". Choose: ${AUTH_METHODS.join(", ")}.`);
@@ -111,12 +114,17 @@ export function generate(options: { framework: string; database: string; out: st
   if (!DATABASES.includes(database)) {
     throw new Error(`Unknown database "${database}". Choose: ${DATABASES.join(", ")}.`);
   }
+  const kind = MANIFEST.types[type];
+  if (!kind) throw new Error(`Unknown type "${type}". Choose: ${Object.keys(MANIFEST.types).join(", ")}.`);
+  if (kind.comingSoon) throw new Error(`${kind.label} is coming soon. Choose auth or crm for now.`);
+  const resources = Object.entries(kind.resources ?? {});
   const out = resolve(options.out);
   // Never overwrite: the folder may hold code someone has edited.
   if (existsSync(out)) throw new Error(`${out} already exists. Remove it or choose another name.`);
 
   const chosen = FRAMEWORKS[framework];
   if (magic && chosen.comingSoon) throw new Error(`Magic link login is not available for ${chosen.label} yet.`);
+  if (resources.length > 0 && chosen.comingSoon) throw new Error(`${kind.label} is not available for ${chosen.label} yet.`);
   const { language, port, databasePortOffset } = chosen;
   const db = JSON.parse(readFileSync(join(PACKAGES, "databases", database, "database.json"), "utf8"));
 
@@ -131,7 +139,8 @@ export function generate(options: { framework: string; database: string; out: st
     }
   }
   cpSync(join(PACKAGES, "databases", database, db[language].folder), out, { recursive: true });
-  prune(out, auth);
+  if (crmGraphql) cpSync(join(templates, "crm-graphql"), out, { recursive: true });
+  prune(out, crmGraphql ? [...auth, "crm-graphql"] : auth);
   renameSync(join(out, "gitignore"), join(out, ".gitignore"));
   renameSync(join(out, "dockerignore"), join(out, ".dockerignore"));
 
@@ -144,6 +153,7 @@ export function generate(options: { framework: string; database: string; out: st
         ...(mails ? MANIFEST.mail.dependencies : {}),
         ...chosen.dependencies,
         ...db.node.dependencies,
+        ...(crmGraphql ? MANIFEST.crmGraphql.dependencies : {}),
       };
       manifest.devDependencies = {
         ...MANIFEST.nodeBase.devDependencies,
@@ -266,10 +276,13 @@ export function generate(options: { framework: string; database: string; out: st
     `Register a new route file in \`${language === "node" ? "src/app.ts" : "app/main.py"}\`.`,
     "",
   ].join("\n");
+  const usage = crmGraphql ? `\n${readFileSync(join(out, "README.md"), "utf8")}` : "";
   writeFileSync(
     join(out, "README.md"),
-    `# ${name}\n\nLogin with ${auth.join(" and ")}, using ${framework} and ${database}.\n\n\`\`\`sh\ncp .env.example .env\ndocker compose up -d db${mails ? " mail" : ""}\n${run}\n\`\`\`\n\nOr run everything in Docker: \`docker compose up --build\`.\n\n${guide}`,
+    `# ${name}\n\n${resources.length > 0 ? `${kind.label} with login by` : "Login with"} ${auth.join(" and ")}, using ${framework} and ${database}.\n\n\`\`\`sh\ncp .env.example .env\ndocker compose up -d db${mails ? " mail" : ""}\n${run}\n\`\`\`\n\nOr run everything in Docker: \`docker compose up --build\`.\n\n${guide}${usage}`,
   );
+  // The app type's records, each written the same way "tojikit add resource" writes one.
+  for (const [resource, fields] of resources) addResource({ app: out, name: resource, fields: fields.split(" ") });
   return out;
 }
 
@@ -279,6 +292,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       framework: { type: "string" },
       database: { type: "string" },
       auth: { type: "string" },
+      type: { type: "string" },
       out: { type: "string" },
     },
   });
@@ -288,6 +302,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       framework,
       database,
       auth: values.auth,
+      type: values.type,
       out: values.out ?? join(".generated", `${framework}-${database}`),
     });
     console.log(`Created ${out}`);

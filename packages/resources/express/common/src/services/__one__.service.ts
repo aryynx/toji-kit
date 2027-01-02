@@ -1,5 +1,5 @@
 // Your rules about __many__ go here.
-import type { __One__, __One__Input, __One__Store } from "../repositories/__one__.types.ts";
+import type { __One__, __One__Input, __One__Query, __One__Store } from "../repositories/__one__.types.ts";
 import { HttpError } from "../utils/http-error.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -12,7 +12,11 @@ function known(id: string): string {
   return id;
 }
 
-export const list__Many__ = (store: __One__Store, userId: string) => store.list(userId);
+export async function list__Many__(store: __One__Store, userId: string, query: __One__Query) {
+  const found = await store.list(userId, query);
+  const __many__ = found.slice(0, query.limit);
+  return { __many__, next: found.length > query.limit ? __many__[__many__.length - 1].id : null };
+}
 
 export const create__One__ = (store: __One__Store, userId: string, input: __One__Input) => store.create(userId, input);
 
