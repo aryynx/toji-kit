@@ -21,6 +21,7 @@ export const actions = {
   logout: { method: "POST", path: "/auth/logout" },
   me: { method: "GET", path: "/auth/me" },
   admin: { method: "GET", path: "/admin/check" },
+  graphqlCompanies: { method: "POST", path: "/graphql" },
   sendVerification: { method: "POST", path: "/auth/send-verification" },
   verify: { method: "POST", path: "/auth/verify-email" },
   magicSend: { method: "POST", path: "/auth/magic-link" },
@@ -84,13 +85,36 @@ function redact(value: unknown): unknown {
 export async function call(
   target: Target,
   action: Action,
-  options: { body?: unknown; token?: string; csrf?: boolean } = {},
+  options: RequestOptions = {},
 ): Promise<Reply> {
   const { method, path } = actions[action];
+  return request(target, method, path, options);
+}
+
+interface RequestOptions { body?: unknown; token?: string; csrf?: boolean }
+
+export const crmCollections = {
+  company: "companies", contact: "contacts", deal: "deals", activity: "activities",
+} as const;
+export type Resource = keyof typeof crmCollections;
+export const isRecordId = (id: unknown): id is string =>
+  typeof id === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id);
+
+// Only the server-side suite calls these routes; the interactive proxy stays allowlisted.
+export function crmCall(
+  target: Target, resource: Resource, method: "POST" | "GET" | "PATCH" | "DELETE",
+  options: RequestOptions & { token: string }, id?: string,
+): Promise<Reply> {
+  if (!options.token || (id !== undefined && !isRecordId(id)) ||
+      ((method === "PATCH" || method === "DELETE") && !id)) throw new Error("Missing session or invalid record ID.");
+  return request(target, method, `/${crmCollections[resource]}${id ? `/${id}` : ""}`, options);
+}
+
+async function request(target: Target, method: string, path: string, options: RequestOptions): Promise<Reply> {
   const url = targets[target] + path;
 
   const headers: Record<string, string> = {};
-  if (method === "POST" && options.csrf !== false) headers["x-csrf-protection"] = "1";
+  if (method !== "GET" && options.csrf !== false) headers["x-csrf-protection"] = "1";
   if (options.body !== undefined) headers["content-type"] = "application/json";
   if (options.token) headers.cookie = `session=${options.token}`;
 

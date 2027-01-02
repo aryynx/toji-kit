@@ -29,15 +29,18 @@ uvx tojikit add resource note title:string body:text done:boolean`}</Code>
           ["`text`", "Up to 5000 characters"],
           ["`number`", "Any finite number"],
           ["`boolean`", "`true` or `false`"],
+          ["`string?`", "An optional string; omit it or send null"],
+          ["`choice:lead,won,lost`", "One of the listed values"],
+          ["`ref:company`", "An optional link to a company owned by the same user"],
         ]}
       />
-      <p>Every field is required when a record is created. Names use small letters, digits and underscores.</p>
+      <p>Fields are required unless optional or a reference. Add the target resource before adding a reference to it.</p>
 
       <h2>Routes</h2>
       <Table
         head={["Route", "Does"]}
         rows={[
-          ["`GET /notes`", "Lists your newest 100"],
+          ["`GET /notes`", "Lists up to 100, newest first. Pass `limit` and use `next` as the next page’s `after`."],
           ["`POST /notes`", "Creates one"],
           ["`GET /notes/:id`", "Reads one"],
           ["`PATCH /notes/:id`", "Changes the fields you send"],
@@ -48,6 +51,12 @@ uvx tojikit add resource note title:string body:text done:boolean`}</Code>
         Every route needs a logged-in user, who sees and changes only their own records. Someone else&apos;s record answers
         404. Requests that change data also need the <code>x-csrf-protection</code> header.
       </p>
+
+      <h2>GraphQL for the Express/PostgreSQL CRM</h2>
+      <p>The CRM preset exposes its four resources through REST and GraphQL. Sign in through REST, then send the same cookie
+        and <code>x-csrf-protection: 1</code> header with a JSON POST to <code>/graphql</code>.</p>
+      <Code title="Request body">{`{"query":"{ companies(limit: 5) { companies { id name } next } }"}`}</Code>
+      <p>GraphQL mutations change the same records as REST. Other presets, and custom resources added later, do not automatically get a GraphQL schema.</p>
 
       <h2>Make it yours</h2>
       <p>

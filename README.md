@@ -49,7 +49,7 @@ pnpm generate --framework express --database postgres
 ```
 
 `--framework` is `express` or `fastapi`. `--database` is `postgres` or `mongodb`.
-Without flags you are asked: what you are building (authentication today; dashboard, CRM and
+Without flags you are asked: what you are building (authentication or CRM; dashboard and
 e-commerce are coming), the framework, the database, and the login methods (Space to pick, Enter to
 confirm). `--auth` takes any of `email-password` (the default), `google` and `magic-link`, separated
 by commas. Only the code and
@@ -110,7 +110,30 @@ npx tojikit add resource note title:string body:text done:boolean    # or: uvx t
 
 Restart the app, and you have `GET` and `POST /notes`, and `GET`, `PATCH` and `DELETE /notes/:id`, with the database code, validation and tests. A field type is `string`, `text`, `number` or `boolean`.
 
-Every route needs a logged-in user, who sees and changes only their own records. A list returns the newest 100. Change the rules in the resource's service file.
+Every route needs a logged-in user, who sees and changes only their own records. A list returns up to 100 records, newest first. Change the rules in the resource's service file.
+
+## Generate a CRM
+
+From this checkout, choose either framework and either database:
+
+```sh
+pnpm generate --type crm --framework express --database postgres --out ./sales-pg
+pnpm generate --type crm --framework fastapi --database mongodb --out ./sales-mongo
+```
+
+In addition to login, the CRM provides CRUD routes for `/companies`, `/contacts`, `/deals`, and `/activities`. For example, create a company with `{"name":"Acme"}`, then pass its `id` as `company_id` when creating a contact. Links can point only to your own records. Deleting a company clears the link on its contacts and deals without deleting them.
+
+Filter deals with `GET /deals?stage=won` or `GET /deals?company_id=<id>`. To page through results, set `limit` (1–100) and pass the response’s `next` value as `after` on the next request, keeping the same filters.
+
+An **Express + PostgreSQL CRM** also exposes `POST /graphql` alongside REST. Log in using the normal REST login, then send the same session cookie and `x-csrf-protection: 1` header. For example, send this JSON body:
+
+```json
+{"query":"{ companies(limit: 5) { companies { id name } next } }"}
+```
+
+Queries and mutations use the same CRM services, validators and owner-scoped records as REST. A contact created by `createContact` is immediately readable at `GET /contacts/:id` by its owner. In the local `/create` playground, select **Express → PostgreSQL → Account → List my companies (GraphQL)** after logging in. Other presets stay REST-only.
+
+See [CRM architecture and verification](docs/crm-verification.md) for the path from CLI to database, how the playground connects, and how to reproduce the isolated test matrix.
 
 ## Google sign-in
 

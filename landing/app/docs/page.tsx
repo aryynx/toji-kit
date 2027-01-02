@@ -15,7 +15,7 @@ export default function Introduction() {
         one, go to <Link href="/docs/install">Install and options</Link>.
       </p>
       <p className={styles.note}>
-        tojikit is early. These pages describe version 0.4.0.
+        These pages describe the current source checkout. Published packages may differ.
       </p>
 
       <h2>What works</h2>
@@ -24,6 +24,7 @@ export default function Introduction() {
         rows={[
           ["Frameworks", "Express (TypeScript, on Node.js) and FastAPI (Python)"],
           ["Databases", "PostgreSQL and MongoDB"],
+          ["App types", "Authentication only, or a CRM with companies, contacts, deals and activities"],
           ["Login", "Email and password, Google, magic link, or any mix of them"],
           ["Security", "Argon2id password hashes, HttpOnly cookie sessions, CSRF header, rate limits, security headers, request size limit"],
           ["Included", "Tests, Dockerfile, Docker Compose with a database, `.env.example`, and a test mailbox when the app sends email"],
@@ -36,7 +37,7 @@ export default function Introduction() {
         head={["Planned", "Where it stands"]}
         rows={[
           ["Fastify and Elysia", "Coming soon. The command line refuses them for now."],
-          ["Dashboard, CRM and e-commerce apps", "Coming soon. Only the authentication app can be created."],
+          ["Dashboard and e-commerce apps", "Not available yet."],
           ["Load, stress and security testing tools", "Not built. Bot users are the only testing tool so far."],
         ]}
       />

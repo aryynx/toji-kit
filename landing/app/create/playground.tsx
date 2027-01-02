@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import type { Action, Exchange, Target } from "@/lib/backend";
 import type { CheckResult, Suite } from "@/lib/checks";
 import styles from "./create.module.css";
@@ -26,6 +26,7 @@ const suites: { id: Suite; name: string }[] = [
   { id: "verification", name: "Email verification" },
   { id: "magic", name: "Magic link" },
   { id: "roles", name: "Admin role" },
+  { id: "crm", name: "CRM CRUD" },
 ];
 
 const headers: HeadersInit = { "content-type": "application/json", "x-tojikit": "1" };
@@ -38,6 +39,10 @@ function sentence(action: Action, exchange: Exchange): string {
   if (data?.error?.message) return data.error.message;
   if (action === "admin" && status < 300) return "You are an admin, so the admin route let you in.";
   if (status >= 400) return `That did not work (status ${status}).`;
+  if (action === "graphqlCompanies") {
+    const reply = body as { data?: { companies?: { companies?: unknown[] } }; errors?: { message?: string }[] } | null;
+    return reply?.errors?.[0]?.message ?? `GraphQL returned ${reply?.data?.companies?.companies?.length ?? 0} of your companies.`;
+  }
   if (action === "forgot") return "If that email has an account, a reset link is on its way. Open it from your inbox.";
   if (action === "reset") return "Password changed. Log in with the new one.";
   if (action === "register") return "Account created and you are logged in. We emailed you a link to verify your email.";
@@ -89,13 +94,13 @@ const arrivals = {
   "reset-password": { title: "Choose a new password", hint: "At least 8 characters.", button: "Save new password", action: "reset" },
 } as const;
 
-export default function Playground({ returned }: { returned: Returned }) {
+export default function Playground({ returned, showChecks, crmReport }: { returned: Returned; showChecks: boolean; crmReport: ReactNode }) {
   const [startFramework, startDatabase] = returned.target?.split("-") ?? [];
   const [frameworkId, setFramework] = useState(
     frameworks.find((item) => item.id === startFramework)?.id ?? "express",
   );
   const [database, setDatabase] = useState(databases.find((item) => item.id === startDatabase)?.id ?? "postgres");
-  const [tab, setTab] = useState<(typeof tabs)[number]>("Account");
+  const [tab, setTab] = useState<(typeof tabs)[number]>(showChecks ? "Checks" : "Account");
   const [running, setRunning] = useState<Record<string, boolean>>({});
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -116,7 +121,9 @@ export default function Playground({ returned }: { returned: Returned }) {
   const target = `${frameworkId}-${database}` as Target;
   const index = database === "postgres" ? 0 : 1;
   const framework = frameworks.find((item) => item.id === frameworkId)!;
-  const passed = report?.filter((result) => result.passed).length ?? 0;
+  const passed = report?.filter((result) => result.status === "passed").length ?? 0;
+  const failed = report?.filter((result) => result.status === "failed").length ?? 0;
+  const skipped = report?.filter((result) => result.status === "skipped").length ?? 0;
 
   // Which apps are up, checked again every few seconds.
   useEffect(() => {
@@ -158,12 +165,13 @@ export default function Playground({ returned }: { returned: Returned }) {
       const response = await fetch(`/api/try/${target}/${action}`, {
         method: post ? "POST" : "GET",
         headers,
-        body: post && action !== "logout" ? JSON.stringify({ email, password, token }) : undefined,
+        body: post && action !== "logout" && action !== "graphqlCompanies" ? JSON.stringify({ email, password, token }) : undefined,
       });
       if (!response.ok) throw new Error((await response.json()).message);
       const { exchange } = (await response.json()) as { exchange: Exchange };
       const { status } = exchange.response;
-      const ok = status >= 200 && status < 300;
+      const gqlErrors = action === "graphqlCompanies" && (exchange.response.body as { errors?: unknown[] } | null)?.errors?.length;
+      const ok = status >= 200 && status < 300 && !gqlErrors;
       setAnswer({ ok, text: sentence(action, exchange), exchange });
       if (ok && action === arrived?.action) {
         // Used up: drop it from the page and the address bar.
@@ -346,6 +354,7 @@ export default function Playground({ returned }: { returned: Returned }) {
                 <p>Your account</p>
                 <div className={styles.actions}>
                   {button("Who am I?", "me")}
+                  {target === "express-postgres" && button("List my companies (GraphQL)", "graphqlCompanies")}
                   {button("Open admin page", "admin")}
                   {button("Resend verification email", "sendVerification")}
                   {button("Log out", "logout")}
@@ -368,7 +377,10 @@ export default function Playground({ returned }: { returned: Returned }) {
         )}
 
         {tab === "Checks" && (
+          <div className={styles.checks}>
+          {crmReport}
           <section key="checks" className={styles.card}>
+            <h2>Live checks · {framework.name} / {databases[index].name}</h2>
             <div className={styles.actions}>
               <button type="button" className={styles.primary} disabled={Boolean(busy)} onClick={() => run("all")}>
                 {busy.startsWith("run-") ? "Running…" : "Run all checks"}
@@ -385,17 +397,18 @@ export default function Playground({ returned }: { returned: Returned }) {
                 </button>
               ))}
             </div>
-            <p className={styles.muted}>Checks create throwaway @example.test accounts in the app&apos;s database.</p>
+            <p className={styles.muted}>Checks create throwaway @example.test accounts in the app&apos;s database. CRM CRUD requires a CRM app and cleans up the records it creates.</p>
             {runError && (
               <p role="alert" className={styles.bad}>
-                {runError}
+                No complete report was received; execution counts are unknown. {runError}
               </p>
             )}
             {report && (
               <>
                 <h2 role="status">
-                  {passed} of {report.length} passed
+                  {report.length} planned · {passed + failed} executed · {passed} passed · {failed} failed · {skipped} skipped
                 </h2>
+                <p>{report.reduce((total, result) => total + result.exchanges.length, 0)} backend request attempts, sent sequentially. Mailbox polling is excluded.</p>
                 <div className={styles.meter} aria-hidden="true">
                   <span style={{ width: `${(passed / report.length) * 100}%` }} />
                 </div>
@@ -404,9 +417,9 @@ export default function Playground({ returned }: { returned: Returned }) {
                     <li key={`${position}-${result.title}`}>
                       <details>
                         <summary>
-                          <i className={result.passed ? styles.up : styles.failed} aria-hidden="true" />
+                          <i className={result.passed ? styles.up : result.status === "skipped" ? styles.down : styles.failed} aria-hidden="true" />
                           <span>{result.title}</span>
-                          <small>{result.passed ? "Passed" : "Failed"}</small>
+                          <small>{result.passed ? "Passed" : result.status === "skipped" ? "Skipped" : "Failed"}</small>
                         </summary>
                         {result.note && <p className={styles.muted}>{result.note}</p>}
                         {result.exchanges.map((exchange, i) => (
@@ -419,6 +432,7 @@ export default function Playground({ returned }: { returned: Returned }) {
               </>
             )}
           </section>
+          </div>
         )}
 
         {tab === "Database" && <Database key={target} target={target} />}
