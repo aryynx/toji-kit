@@ -128,7 +128,7 @@
     {
       "framework": "express",
       "database": "postgres",
-      "finishedAt": "2027-01-01T12:29:31.715Z",
+      "finishedAt": "2027-01-02T11:27:42.979Z",
       "requests": {
         "GET": 28,
         "POST": 28,
@@ -136,7 +136,7 @@
         "DELETE": 6
       },
       "playgroundRequests": 69,
-      "elapsedMs": 20181,
+      "elapsedMs": 19529,
       "peakConcurrency": 8,
       "counts": {
         "companies": 5,
@@ -144,12 +144,38 @@
         "deals": 2,
         "activities": 1
       },
-      "danglingLinks": 0
+      "danglingLinks": 0,
+      "graphql": {
+        "checks": [
+          "GraphQL requires a session",
+          "GraphQL creates contact linked to REST company",
+          "REST sees identical GraphQL record",
+          "Other account cannot read via REST",
+          "Other account cannot read via GraphQL",
+          "GraphQL rejects a foreign company link",
+          "GraphQL lists contacts by company",
+          "GraphQL uses REST field validation",
+          "GraphQL creates a linked deal",
+          "GraphQL creates a linked activity",
+          "GraphQL sees links cleared by REST deletion",
+          "GraphQL reads REST edits",
+          "GraphQL patches contact",
+          "REST sees GraphQL edits",
+          "GraphQL deletes contact",
+          "REST sees GraphQL deletion"
+        ],
+        "requests": {
+          "GET": 4,
+          "POST": 13,
+          "PATCH": 1,
+          "DELETE": 3
+        }
+      }
     },
     {
       "framework": "express",
       "database": "mongodb",
-      "finishedAt": "2027-01-01T12:28:11.285Z",
+      "finishedAt": "2027-01-02T11:28:28.105Z",
       "requests": {
         "GET": 28,
         "POST": 28,
@@ -157,7 +183,7 @@
         "DELETE": 6
       },
       "playgroundRequests": 69,
-      "elapsedMs": 19755,
+      "elapsedMs": 17557,
       "peakConcurrency": 8,
       "counts": {
         "companies": 5,
@@ -165,12 +191,13 @@
         "deals": 2,
         "activities": 1
       },
-      "danglingLinks": 0
+      "danglingLinks": 0,
+      "graphql": null
     },
     {
       "framework": "fastapi",
       "database": "postgres",
-      "finishedAt": "2027-01-01T12:31:04.516Z",
+      "finishedAt": "2027-01-02T11:30:45.083Z",
       "requests": {
         "GET": 28,
         "POST": 28,
@@ -178,7 +205,7 @@
         "DELETE": 6
       },
       "playgroundRequests": 69,
-      "elapsedMs": 85831,
+      "elapsedMs": 57424,
       "peakConcurrency": 8,
       "counts": {
         "companies": 5,
@@ -186,12 +213,13 @@
         "deals": 2,
         "activities": 1
       },
-      "danglingLinks": 0
+      "danglingLinks": 0,
+      "graphql": null
     },
     {
       "framework": "fastapi",
       "database": "mongodb",
-      "finishedAt": "2027-01-01T12:28:21.186Z",
+      "finishedAt": "2027-01-02T11:31:30.403Z",
       "requests": {
         "GET": 28,
         "POST": 28,
@@ -199,7 +227,7 @@
         "DELETE": 6
       },
       "playgroundRequests": 69,
-      "elapsedMs": 20309,
+      "elapsedMs": 18469,
       "peakConcurrency": 8,
       "counts": {
         "companies": 5,
@@ -207,7 +235,8 @@
         "deals": 2,
         "activities": 1
       },
-      "danglingLinks": 0
+      "danglingLinks": 0,
+      "graphql": null
     }
   ]
 }
