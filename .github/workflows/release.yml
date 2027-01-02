@@ -21,6 +21,7 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+      - uses: astral-sh/setup-uv@v7
       - run: npm install -g npm@11
       - run: pnpm install
       - run: pnpm test

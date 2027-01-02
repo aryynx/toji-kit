@@ -1,0 +1,75 @@
+# Runs on every pull request: the generator's own tests, the apps it makes, and the website.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  generator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v7
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
+  app:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [express, fastapi]
+        database: [postgres, mongodb]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v7
+      - run: pnpm install --frozen-lockfile
+      - name: Make an app with every login method and a resource of its own
+        run: |
+          node packages/core/generator/generate.ts --framework ${{ matrix.framework }} --database ${{ matrix.database }} \
+            --auth email-password,google,magic-link --out "$RUNNER_TEMP/app"
+          cd "$RUNNER_TEMP/app"
+          node "$GITHUB_WORKSPACE/packages/cli/index.ts" add resource note title:string done:boolean
+      - name: Check the Express app
+        if: matrix.framework == 'express'
+        run: |
+          cd "$RUNNER_TEMP/app"
+          npm install
+          npm run typecheck
+          npm test
+      - name: Check the FastAPI app
+        if: matrix.framework == 'fastapi'
+        run: |
+          cd "$RUNNER_TEMP/app"
+          uv sync
+          uv run pytest -q
+
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      # The website has its own lockfile and is not part of the workspace.
+      - run: pnpm install --frozen-lockfile --ignore-workspace
+        working-directory: landing
+      - run: pnpm build
+        working-directory: landing

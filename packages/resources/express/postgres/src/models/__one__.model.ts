@@ -6,4 +6,5 @@ export const __MANY___TABLE = `
     created_at timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS __many___user_id ON __many__ (user_id);
+  CREATE UNIQUE INDEX IF NOT EXISTS __many___owner ON __many__ (id, user_id);
 `;

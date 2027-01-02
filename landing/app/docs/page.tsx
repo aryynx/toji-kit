@@ -15,8 +15,7 @@ export default function Introduction() {
         one, go to <Link href="/docs/install">Install and options</Link>.
       </p>
       <p className={styles.note}>
-        tojikit is early. These pages describe what works in the repository today; anything that is not in the published
-        release (0.3.0) yet says so.
+        tojikit is early. These pages describe version 0.4.0.
       </p>
 
       <h2>What works</h2>
